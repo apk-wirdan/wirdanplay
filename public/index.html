@@ -1756,39 +1756,8 @@
       },
     };
 
-    const VIDEO_SEEDS = [
-      // TWK (5)
-      ['TWK', 'Nasionalisme', 'Memahami Semangat Nasionalisme dalam Kasus TWK', 'Fokus pada persatuan, cinta produk dalam negeri, dan menghargai keberagaman bangsa.', 'Cinta Tanah Air + Persatuan Bangsa', 'Sikap bangga memakai produk lokal demi memajukan ekonomi bangsa termasuk wujud:', ['A. Nasionalisme', 'B. Integritas', 'C. Radikalisme', 'D. Individualisme'], 0, 'Membeli dan mempromosikan produk dalam negeri mencerminkan rasa cinta tanah air (Nasionalisme).'],
-      ['TWK', 'Bela Negara', 'Bedah Kasus Bela Negara Sesuai Profesi', 'Bela negara tidak hanya fisik/militer, melainkan pengabdian terbaik sesuai profesi masing-masing.', 'Pasal 27(3) · Pengabdian Profesi & Kedaulatan', 'Guru yang mengajar penuh dedikasi di daerah 3T merupakan contoh pengamalan:', ['A. Bela Negara sesuai profesi', 'B. Otonomi daerah', 'C. Sentralisasi', 'D. Monopoli'], 0, 'Mengabdi secara tulus sesuai profesi demi kemajuan bangsa adalah bentuk bela negara non-fisik.'],
-      ['TWK', 'Integritas', 'Cara Cepat Mengenali Nilai Integritas di Soal Penalaran', 'Integritas selalu ditandai oleh kejujuran, penolakan gratifikasi, dan kesesuaian ucapan dengan tindakan.', 'Jujur · Konsisten · Tolak Gratifikasi', 'Pegawai yang menolak hadiah dari rekanan tender demi menjaga objektivitas menunjukkan:', ['A. Integritas', 'B. Efisiensi', 'C. Kompromi', 'D. Hierarki'], 0, 'Menolak suap/gratifikasi dan mematuhi kode etik adalah inti utama Integritas.'],
-      ['TWK', 'Empat Konsensus Kebangsaan', 'Peta Cepat Pancasila, UUD 1945, NKRI & Bhinneka Tunggal Ika', 'Kaitkan tiap studi kasus dengan 4 pilar utama: nilai sila, pasal UUD, keutuhan wilayah, atau toleransi.', 'Pancasila · UUD 1945 · NKRI · Bhinneka', 'Ketentuan mengenai upaya pembelaan negara dalam UUD 1945 tercantum pada:', ['A. Pasal 27 ayat (3)', 'B. Pasal 29 ayat (1)', 'C. Pasal 31 ayat (2)', 'D. Pasal 34 ayat (1)'], 0, 'Pasal 27 ayat (3) UUD 1945 mengatur hak dan kewajiban warga negara dalam pembelaan negara.'],
-      ['TWK', 'Bahasa Indonesia', 'Trik Menemukan Ide Pokok & Kalimat Efektif (EYD V)', 'Baca kalimat pertama dan terakhir paragraf untuk ide pokok; cek Subjek-Predikat pada kalimat efektif.', 'Ide Pokok = Awal/Akhir · Efektif = Hemat & S-P Jelas', 'Ciri utama kalimat efektif dalam ragam bahasa baku adalah:', ['A. Memuat minimal subjek dan predikat serta tidak bertele-tele', 'B. Menggunakan banyak kata serapan', 'C. Selalu berbentuk kalimat majemuk panjang', 'D. Mengulang subjek agar tegas'], 0, 'Kalimat efektif wajib memiliki struktur S-P jelas, lugas, dan bebas pleonasme.'],
-
-      // TIU (10)
-      ['TIU', 'Numerik - Berhitung', 'Hitung Cepat Pecahan, Persen & Akar Tanpa Kertas Panjang', 'Ubah pecahan lazim ke desimal/persen (1/4=25%, 1/8=12,5%) dan manfaatkan sifat distributif.', 'a(b+c) = ab + ac · Hafal Pecahan Istimewa', 'Hasil dari 25% × 160 + 12,5% × 80 adalah:', ['A. 45', 'B. 50', 'C. 55', 'D. 60'], 1, '25% × 160 = 40, dan 12,5% (1/8) × 80 = 10, sehingga 40 + 10 = 50.'],
-      ['TIU', 'Numerik - Deret Angka', 'Trik Cepat Deret Angka Pola Bertingkat', 'Hitung selisih antar suku berdekatan dulu; jika berubah teratur, cek selisih tingkat ke-2.', 'Selisih Tingkat 1 → Cek Tingkat 2 / Lompat 1', 'Lanjutan deret 2, 6, 12, 20, 30, ... adalah:', ['A. 40', 'B. 42', 'C. 44', 'D. 46'], 1, 'Selisihnya +4, +6, +8, +10, maka berikutnya +12 → 30 + 12 = 42.'],
-      ['TIU', 'Numerik - Perbandingan Kuantitatif', 'Membandingkan Nilai X dan Y Tanpa Menghitung Penuh', 'Sederhanakan kedua ruas atau gunakan perkiraan batas atas/bawah agar hemat waktu.', 'Sederhanakan X & Y → Cek Tanda (+/−)', 'Jika X = 3/4 dari 80 dan Y = 2/3 dari 90, maka hubungan X dan Y adalah:', ['A. X > Y', 'B. X < Y', 'C. X = Y', 'D. Tidak dapat ditentukan'], 2, 'X = 60 dan Y = 60, sehingga X = Y.'],
-      ['TIU', 'Numerik - Soal Cerita', 'Rumus Cepat Kecepatan, Perbandingan Senilai & Berbalik Nilai', 'Kenali apakah dua besaran searah (senilai) atau berlawanan (jumlah pekerja vs waktu = berbalik nilai).', 'Pekerja × Waktu = Konstan · J = K × W', 'Sebuah proyek selesai dalam 12 hari oleh 6 pekerja. Jika dikerjakan 9 pekerja, selesai dalam:', ['A. 6 hari', 'B. 8 hari', 'C. 9 hari', 'D. 10 hari'], 1, 'Perbandingan berbalik nilai: (12 × 6) / 9 = 72 / 9 = 8 hari.'],
-      ['TIU', 'Verbal - Penalaran Induktif', 'Menentukan Pola Hubungan Kata (Analogi Verbal)', 'Buat kalimat penghubung yang persis sama antara pasangan kata kiri dan kanan.', 'Buat Kalimat Penghubung Aktif/Pasif yang Sama', 'DOKTER : STETOSKOP = ... : ...', ['A. Guru : Murid', 'B. Koki : Spatula', 'C. Buku : Perpustakaan', 'D. Pilot : Bandara'], 1, 'Dokter bekerja menggunakan alat stetoskop, sebagaimana koki bekerja menggunakan spatula.'],
-      ['TIU', 'Verbal - Silogisme', 'Menarik Kesimpulan Sah dengan Teknik Coret Tengah', 'Coret istilah tengah yang sama. Jika ada kuantor "Sebagian", kesimpulan wajib "Sebagian".', 'Semua + Sebagian ⇒ Sebagian', 'Semua peserta hadir tepat waktu. Sebagian peserta membawa laptop. Kesimpulannya:', ['A. Semua pembawa laptop bukan peserta', 'B. Sebagian yang hadir tepat waktu membawa laptop', 'C. Semua yang tepat waktu membawa laptop', 'D. Tidak ada kesimpulan'], 1, 'Sebagian peserta membawa laptop dan semua peserta tepat waktu → sebagian yang tepat waktu membawa laptop.'],
-      ['TIU', 'Verbal - Penalaran Analitis', 'Strategi Tabel & Garis Urutan untuk Soal Posisi Duduk', 'Ubah setiap syarat menjadi simbol singkat (A > B, C di sebelah D) sebelum membaca opsi.', 'Gambar Garis Urutan / Sketsa Posisi Dulu', 'Andi lebih tinggi dari Budi. Citra lebih tinggi dari Andi. Urutan dari tertinggi adalah:', ['A. Andi, Budi, Citra', 'B. Citra, Andi, Budi', 'C. Budi, Andi, Citra', 'D. Citra, Budi, Andi'], 1, 'Citra > Andi > Budi, sehingga urutan tertinggi adalah Citra, Andi, Budi.'],
-      ['TIU', 'Figural - Analogi Gambar', 'Membaca Perubahan Rotasi, Pencerminan & Jumlah Sisi', 'Cek satu elemen dulu (rotasi 90°/180°, warna hitam-putih, atau penambahan titik) untuk eliminasi cepat.', 'Cek Rotasi · Warna · Jumlah Elemen', 'Jika bangun segitiga diputar 180° searah jarum jam, maka posisi puncaknya akan menghadap ke:', ['A. Atas', 'B. Bawah', 'C. Kanan', 'D. Kiri'], 1, 'Rotasi 180° membalik arah puncak dari atas tepat ke arah bawah.'],
-      ['TIU', 'Figural - Penalaran Matriks', 'Mencari Pola Baris & Kolom pada Matriks Gambar 3×3', 'Bandingkan baris 1 dan baris 2 untuk melihat aturan penjumlahan/pengurangan elemen ke kolom 3.', 'Cek Pola Baris (→) lalu Verifikasi Kolom (↓)', 'Pada matriks 3×3, jika tiap baris menambah 1 garis lurus dari kiri ke kanan, maka sel terakhir memiliki:', ['A. Garis paling sedikit', 'B. Garis terbanyak sesuai penambahan +1', 'C. Bentuk lingkaran kosong', 'D. Rotasi acak'], 1, 'Pola penambahan +1 per kolom menghasilkan jumlah garis tertinggi pada kolom paling kanan.'],
-      ['TIU', 'Figural - Serial Gambar', 'Melacak Pergerakan Jarum & Pergeseran Sudut', 'Ikuti pergerakan satu titik kunci per langkah (+45° atau +90° searah/berlawanan jarum jam).', 'Lacak 1 Titik Kunci per Langkah', 'Sebuah titik berpindah sudut searah jarum jam: Kiri Atas → Kanan Atas → Kanan Bawah → ...', ['A. Kiri Bawah', 'B. Kiri Atas', 'C. Tengah', 'D. Kanan Atas'], 0, 'Mengikuti sudut searah jarum jam, posisi keempat setelah Kanan Bawah adalah Kiri Bawah.'],
-
-      // TKP (6)
-      ['TKP', 'Pelayanan Publik', 'Memilih Skor 5: Ramah, Solutif & Patuh SOP', 'Utamakan kepentingan masyarakat secara empatik tanpa melanggar prosedur resmi.', 'Empati + Solusi Nyata + Patuh SOP', 'Warga kebingungan mengisi formulir layanan digital. Sikap bernilai 5 adalah:', ['A. Meminta warga membaca panduan sendiri', 'B. Membantu memandu pengisian dengan ramah hingga tuntas', 'C. Menyuruh datang besok', 'D. Mengalihkan ke satpam'], 1, 'Membantu secara langsung dengan ramah dan tuntas mencerminkan pelayanan publik prima.'],
-      ['TKP', 'Jejaring Kerja', 'Membangun Sinergi Lintas Tim & Instansi', 'Pilih opsi yang terbuka berkolaborasi, menjaga komunikasi profesional, dan saling mendukung target.', 'Kolaboratif · Komunikatif · Saling Mendukung', 'Saat proyek membutuhkan data dari divisi lain yang sibuk, langkah terbaik adalah:', ['A. Menunggu pasif hingga dikirim', 'B. Berkoordinasi sopan, menjelaskan urgensi, dan menawarkan bantuan teknis', 'C. Melaporkan langsung ke atasan', 'D. Menggunakan data perkiraan'], 1, 'Koordinasi aktif dan solutif memperkuat jejaring kerja lintas unit.'],
-      ['TKP', 'Sosial Budaya', 'Adaptasi & Penghormatan Keberagaman di Lingkungan Kerja', 'Tunjukkan sikap inklusif, menghormati adat setempat, dan menjaga keharmonisan tim.', 'Inklusif · Toleran · Peka Budaya Lokal', 'Saat ditempatkan di daerah dengan bahasa dan adat baru, sikap terbaik adalah:', ['A. Hanya bergaul dengan sesama pendatang', 'B. Mempelajari adat setempat dan bersikap ramah kepada semua rekan', 'C. Meminta mutasi segera', 'D. Mengabaikan kebiasaan lokal'], 1, 'Aktif beradaptasi dan menghargai budaya setempat bernilai tertinggi pada aspek Sosial Budaya.'],
-      ['TKP', 'Adaptasi Perkembangan TIK', 'Pemanfaatan Sistem Digital untuk Efisiensi Kerja', 'Pilih sikap antusias mempelajari aplikasi baru, menjaga keamanan data, dan membantu rekan beradaptasi.', 'Proaktif Belajar TIK · Aman · Efisien', 'Kantor menerapkan aplikasi pelaporan baru yang belum familiar bagi tim. Sikap skor 5 adalah:', ['A. Tetap memakai cara manual', 'B. Mempelajari fiturnya segera dan berbagi panduan singkat ke rekan tim', 'C. Menunggu pelatihan tahun depan', 'D. Mengeluhkan kerumitannya'], 1, 'Cepat beradaptasi dan membantu tim menguasai teknologi baru menghasilkan nilai tertinggi.'],
-      ['TKP', 'Profesionalisme', 'Fokus Tugas, Tepat Waktu & Tanggung Jawab Penuh', 'Prioritaskan penyelesaian tugas pokok secara tuntas meski menghadapi tekanan atau gangguan pribadi.', 'Tuntas · Tepat Waktu · Akuntabel', 'Menjelang tenggat laporan penting, rekan mengajak keluar makan siang lebih awal. Sikap terbaik:', ['A. Langsung ikut agar tidak sungkan', 'B. Menolak halus dan menuntaskan laporan tepat waktu terlebih dahulu', 'C. Menunda laporan hingga esok hari', 'D. Menyerahkan laporan setengah jadi'], 1, 'Menjaga komitmen kerja dan kualitas hasil adalah inti Profesionalisme.'],
-      ['TKP', 'Anti-Radikalisme', 'Deteksi Dini & Sikap Tegas Menjaga Moderasi', 'Tolak konten intoleran/ekstremis secara bijak, edukatif, dan sesuai koridor hukum/Pancasila.', 'Moderasi · Tolak Hoaks Ekstrem · Lapor Resmi', 'Jika menemukan rekan menyebarkan konten provokatif yang memecah belah di grup kantor, sikap skor 5:', ['A. Ikut meneruskan pesan tersebut', 'B. Mengingatkan secara bijak tentang etika ASN dan melaporkan sesuai prosedur jika berlanjut', 'C. Membiarkan saja agar aman', 'D. Berdebat kasar di grup'], 1, 'Sikap tegas namun tetap bijak dan prosedural menjaga harmoni serta mencegah radikalisme.'],
-
-      // VIDEO LAINNYA (3)
-      ['LAINNYA', 'Strategi Ujian', 'Manajemen Waktu 100 Menit untuk 110 Soal CAT SKD', 'Alokasikan waktu proporsional: TKP 35 mnt, TWK 25 mnt, TIU 35 mnt, dan 5 mnt evaluasi akhir.', 'Aturan 45 Detik · Isi Semua Soal (Tanpa Minus)', 'Jika satu soal TIU terasa buntu lebih dari 45 detik, langkah paling tepat adalah:', ['A. Tetap hitung sampai 5 menit', 'B. Pilih jawaban sementara, tandai ragu, lalu lanjut soal berikutnya', 'C. Kosongkan saja', 'D. Akhiri ujian'], 1, 'Menjaga tempo pengerjaan mencegah kehabisan waktu di soal-soal mudah berikutnya.'],
-      ['LAINNYA', 'Motivasi Belajar', 'Teknik Belajar 30 Menit Konsisten Setiap Hari', 'Belajar rutin 1 sub-materi per hari jauh lebih efektif daripada sistem kebut semalam.', '1 Hari = 1 Sub-Materi + 5 Soal Latihan', 'Pola belajar yang paling efektif untuk menjaga daya ingat menjelang CAT SKD adalah:', ['A. Belajar 10 jam sekali seminggu', 'B. Latihan singkat 30 menit setiap hari secara konsisten', 'C. Membaca materi tanpa latihan soal', 'D. Hanya menghafal kunci jawaban'], 1, 'Konsistensi harian membangun refleks membaca pola soal secara stabil.'],
-      ['LAINNYA', 'Panduan CAT', 'Simulasi Alur Pengerjaan & Navigasi Layar CAT BKN', 'Pahami tombol Simpan & Lanjutkan, Lewati Soal, serta indikator warna nomor soal pada layar CAT.', 'Hijau = Terjawab · Merah = Belum · Cek Timer', 'Sebelum menekan tombol Selesai Ujian pada aplikasi CAT, hal wajib yang diperiksa adalah:', ['A. Pastikan tidak ada nomor berwarna merah (belum terjawab)', 'B. Menutup browser langsung', 'C. Menghapus semua jawaban', 'D. Mengulang dari soal nomor 1'], 0, 'Karena tidak ada pengurangan nilai, pastikan seluruh 110 soal sudah terisi sebelum selesai.'],
-    ];
+    // Video bawaan lama dihapus — seluruh video dikelola dari Mode Admin & Database D1
+    const VIDEO_SEEDS = [];
 
     const INITIAL_VIDEOS = VIDEO_SEEDS.map((row, idx) => {
       const [topic, subTopic, title, desc, formula, q, opts, ans, exp] = row;
@@ -1964,7 +1933,7 @@
     }
 
     function getCurrentVideo() {
-      return state.videos.find((v) => v.id === state.currentId) || state.videos[0];
+      return state.videos.find((v) => v.id === state.currentId) || state.videos[0] || null;
     }
 
     function getFilteredVideos() {
@@ -2210,6 +2179,15 @@
       }
 
       const vid = getCurrentVideo();
+      if (!vid) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 16px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Belum ada video — Unggah lewat Mode Admin', w / 2, h / 2);
+        return;
+      }
       const t = state.currentTime;
       const isLandscape = w > h;
 
@@ -2305,6 +2283,10 @@
         el.dashBadge.textContent = `Lanjut Belajar · ${cur.topic} · ${cur.subTopic}`;
         el.dashActiveTitle.textContent = cur.title;
         el.dashActiveSub.textContent = `Rasio ${state.ratio} · Durasi ${formatTime(cur.duration)}`;
+      } else {
+        el.dashBadge.textContent = 'WirdanPlay · Siap Diisi Materi';
+        el.dashActiveTitle.textContent = 'Belum ada video pembelajaran';
+        el.dashActiveSub.textContent = 'Masuk Mode Admin → Upload & Kelola Video untuk menambahkan video pertama.';
       }
 
       if (state.activeView === 'dashboard') {
@@ -2442,7 +2424,7 @@
       el.dashboardGrid.innerHTML = '';
 
       if (list.length === 0) {
-        el.dashboardGrid.innerHTML = '<p class="text-sm muted col-span-full py-8 text-center">Belum ada video untuk filter ini.</p>';
+        el.dashboardGrid.innerHTML = '<div class="surface border rounded-2xl p-8 text-center text-sm muted col-span-full">Belum ada video pembelajaran. Masuk <strong>Mode Admin → Upload &amp; Kelola Video</strong> untuk menambahkan video pertama Anda.</div>';
         return;
       }
 
@@ -2580,6 +2562,7 @@
         return;
       }
       const vid = getCurrentVideo();
+      if (!vid) { el.subtitleText.classList.add('hidden'); return; }
       const sub = (vid.subtitles || []).find((s) => cur >= s.start && cur <= s.end);
       if (sub) {
         el.subtitleText.textContent = sub.text;
@@ -2641,7 +2624,25 @@
 
       state.currentId = videoId;
       const vid = getCurrentVideo();
-      if (vid && vid.uploadedUrl) {
+      if (!vid) {
+        state.mode = 'demo';
+        state.duration = 0;
+        state.currentTime = 0;
+        el.stageTopicPill.textContent = 'WirdanPlay';
+        el.metaTopic.textContent = 'Materi';
+        el.metaSubTopic.textContent = 'Belum ada video';
+        el.metaDuration.textContent = '00:00';
+        el.metaTitle.textContent = 'Belum ada video pembelajaran';
+        el.metaDesc.textContent = 'Unggah video melalui Mode Admin → Upload & Kelola Video.';
+        el.metaFormula.textContent = '-';
+        el.stepsSection.classList.add('hidden');
+        el.quizCard.classList.add('hidden');
+        renderAll();
+        updateTimeControls();
+        drawDemoFrame();
+        return;
+      }
+      if (vid.uploadedUrl) {
         state.mode = 'local';
         el.videoEl.src = vid.uploadedUrl;
         el.videoEl.classList.remove('hidden');
@@ -3166,7 +3167,8 @@
       const acc = wirdanHub.aiAnswered > 0 ? Math.round((wirdanHub.aiCorrect / wirdanHub.aiAnswered) * 100) : 0;
 
       if (q.includes('rumus') || q.includes('aktif') || q.includes('trik')) {
-        return `Pada materi aktif "${cur.title}" (${cur.topic} · ${cur.subTopic}), kunci cepatnya: ${cur.formula}. Tips: ${cur.desc}`;
+        if (!cur) return 'Belum ada video aktif saat ini. Silakan unggah atau pilih video materi terlebih dahulu.';
+        return `Pada materi aktif "${cur.title}" (${cur.topic} · ${cur.subTopic}), kunci cepatnya: ${cur.formula}. Tips: ${cur.description || cur.desc || ''}`;
       }
       if (q.includes('progres') || q.includes('analisis') || q.includes('kelemahan')) {
         return `Progres Anda saat ini: ${done} dari ${total} video tuntas (${Math.round((done / Math.max(1, total)) * 100)}%), akurasi Latihan AI ${acc}%, dan total ${wirdanHub.xp} XP. Saya sarankan lanjutkan 2 video sub-materi yang belum selesai lalu uji lewat Latihan Soal AI!`;
@@ -3177,7 +3179,7 @@
       if (q.includes('jadwal') || q.includes('7 hari') || q.includes('rencana')) {
         return 'Rencana 7 Hari WirdanPlay: Hari 1–2 tuntaskan 5 sub-materi TWK; Hari 3–4 fokus 10 sub-materi TIU (Numerik, Verbal, Figural); Hari 5 tuntaskan 6 sub-materi TKP; Hari 6 latihan 20 soal berbantuan AI; Hari 7 review video tersimpan & unduh Piagam Digital!';
       }
-      return `Pertanyaan bagus! Untuk "${promptText}", kaitkan selalu dengan pola inti materi (${cur.subTopic}: ${cur.formula}). Anda juga bisa langsung mencoba fitur Latihan Soal AI agar saya berikan petunjuk langkah demi langkah.`;
+      return `Pertanyaan bagus! Untuk "${promptText}", ${cur ? `kaitkan dengan pola inti materi (${cur.subTopic}: ${cur.formula})` : 'mulai dengan mengunggah video materi di Mode Admin lalu uji lewat latihan soal di halaman video'}.`;
     }
 
     function sendAiPrompt(text) {
@@ -3701,6 +3703,7 @@
     }
 
     function triggerDownloadForVideo(vid) {
+      if (!vid) { showToast('Belum ada video untuk diunduh'); return; }
       if (!adminCfg.allowDownload && !adminCfg.isAdmin) {
         showToast('Unduh video dinonaktifkan oleh Admin');
         return;
@@ -3866,6 +3869,7 @@
         lockBtn.addEventListener('click', () => {
           if (adminCfg.lockedVideoIds.has(v.id)) adminCfg.lockedVideoIds.delete(v.id);
           else adminCfg.lockedVideoIds.add(v.id);
+          window.dispatchEvent(new CustomEvent('wirdan:videoUpdated', { detail: { video: v } }));
           saveAdminCfg();
           renderAdminPanel();
           renderDashboard();
@@ -3894,6 +3898,7 @@
             v.thumbnailUrl = reader.result;
             v.thumbFit = v.thumbFit || 'cover';
             v.thumbPos = v.thumbPos || 'center';
+            window.dispatchEvent(new CustomEvent('wirdan:videoUpdated', { detail: { video: v } }));
             renderAdminPanel();
             renderAll();
             showToast(`Thumbnail untuk "${v.title}" diperbarui`);
@@ -3925,10 +3930,6 @@
         delVidBtn.textContent = '🗑';
         delVidBtn.title = 'Hapus Video';
         delVidBtn.addEventListener('click', () => {
-          if (state.videos.length <= 1) {
-            showToast('Minimal harus tersisa 1 video di aplikasi');
-            return;
-          }
           if (delVidBtn.dataset.confirm !== '1') {
             delVidBtn.dataset.confirm = '1';
             delVidBtn.textContent = 'Yakin?';
@@ -3940,15 +3941,15 @@
             }, 3000);
             return;
           }
-          state.videos = state.videos.filter((item) => item.id !== v.id);
-          adminCfg.lockedVideoIds.delete(v.id);
-          state.savedIds = state.savedIds.filter((id) => id !== v.id);
-          state.completedIds = state.completedIds.filter((id) => id !== v.id);
-          state.historyIds = state.historyIds.filter((id) => id !== v.id);
-          state.quizCorrectIds = state.quizCorrectIds.filter((id) => id !== v.id);
-          if (state.currentId === v.id && state.videos.length) {
-            selectVideo(state.videos[0].id, false);
-          }
+          const deletedId = v.id;
+          state.videos = state.videos.filter((item) => item.id !== deletedId);
+          adminCfg.lockedVideoIds.delete(deletedId);
+          state.savedIds = state.savedIds.filter((id) => id !== deletedId);
+          state.completedIds = state.completedIds.filter((id) => id !== deletedId);
+          state.historyIds = state.historyIds.filter((id) => id !== deletedId);
+          state.quizCorrectIds = state.quizCorrectIds.filter((id) => id !== deletedId);
+          window.dispatchEvent(new CustomEvent('wirdan:videoDeleted', { detail: { id: deletedId } }));
+          selectVideo(state.videos.length ? state.videos[0].id : 0, false);
           saveState();
           saveAdminCfg();
           renderAdminPanel();
@@ -4748,7 +4749,7 @@
     document.getElementById('videoQuizTutorBtn').addEventListener('click', () => {
       openAiDrawer();
       const cur = getCurrentVideo();
-      sendAiPrompt(`Jelaskan rumus cepat untuk soal ${cur.subTopic}`);
+      sendAiPrompt(cur ? `Jelaskan rumus cepat untuk soal ${cur.subTopic}` : 'Tips lolos passing grade TWK, TIU, dan TKP');
     });
     document.getElementById('quizUpgradeRankBtn').addEventListener('click', () => openPaywallModal(''));
 
@@ -4771,6 +4772,7 @@
         }
       }
       const cur = getCurrentVideo();
+      if (!cur) { showToast('Pilih atau unggah video terlebih dahulu'); return; }
       const role = adminCfg.isAdmin ? 'admin' : (adminCfg.userFullUnlocked ? 'full' : 'free');
       wirdanDb.comments.unshift({
         id: Date.now(),
@@ -4795,7 +4797,7 @@
         el.themeBtn.textContent = savedTheme === 'light' ? 'Mode Glass Gelap' : 'Mode Glass Cerah';
       } catch {}
       populateModalSubTopics();
-      selectVideo(7, false);
+      selectVideo(state.videos.length ? state.videos[0].id : 0, false);
       applyRatio('9:16');
       applyAdminVisibility();
       switchView('dashboard');
@@ -4919,12 +4921,35 @@
         }
 
         if (typeof applyAdminVisibility === 'function') applyAdminVisibility();
+        if (typeof selectVideo === 'function' && typeof state !== 'undefined' && state.videos.length) selectVideo(state.videos[0].id, false);
         if (typeof renderAll === 'function') renderAll();
         if (typeof renderVideoPaidRanking === 'function') renderVideoPaidRanking();
         if (typeof renderVideoComments === 'function' && typeof getCurrentVideo === 'function') {
           renderVideoComments(getCurrentVideo().id);
         }
       });
+
+
+      // Persist permanent video deletion & inline lock/thumbnail updates to D1
+      window.addEventListener('wirdan:videoDeleted', async (ev) => {
+        const id = ev?.detail?.id;
+        if (!id) return;
+        const res = await apiReq(`/api/admin/videos/${id}`, { method: 'DELETE' });
+        if (res && res.ok && typeof showToast === 'function') {
+          showToast('Video dihapus permanen dari Database D1 ✓');
+        }
+      });
+
+      window.addEventListener('wirdan:videoUpdated', async (ev) => {
+        const v = ev?.detail?.video;
+        if (!v) return;
+        await apiReq(`/api/admin/videos/${v.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(toVideoPayload(v))
+        });
+      });
+
+      // After loading D1 videos, select the first video cleanly if present
 
       // 2. Intercept Admin Video Upload / Edit form so video & thumbnail persist directly to Cloudflare D1
       const uploadForm = document.getElementById('adminUploadForm');
