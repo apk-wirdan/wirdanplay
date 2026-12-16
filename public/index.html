@@ -604,7 +604,7 @@
       </div>
 
       <!-- Aksi Cepat -->
-      <div class="mt-4 pt-3 border-t flex flex-col gap-2" style="border-color: var(--border)">
+      <div id="sidebarQuickActions" class="mt-4 pt-3 border-t flex flex-col gap-2" style="border-color: var(--border)">
         <p class="px-3 pb-0.5 text-[11px] font-semibold uppercase tracking-wider muted">Aksi Cepat</p>
         <label
           for="localFileInput"
@@ -3566,7 +3566,8 @@
         certificate: true,
         other: true,
         saved: true,
-        history: true
+        history: true,
+        quickActions: true
       },
       cardVisibility: {
         hero: true,
@@ -3621,6 +3622,9 @@
         if (key === 'aiTutor') {
           const btn = document.getElementById('navOpenAiTutorBtn');
           if (btn) btn.classList.toggle('hidden', !visible);
+        } else if (key === 'quickActions') {
+          const qa = document.getElementById('sidebarQuickActions');
+          if (qa) qa.classList.toggle('hidden', !visible);
         } else {
           const btn = el.sidebarNav.querySelector(`[data-view="${key}"]`);
           if (btn) btn.classList.toggle('hidden', !visible);
@@ -3782,7 +3786,8 @@
         certificate: 'Piagam Digital',
         other: 'Video Lainnya',
         saved: 'Tersimpan',
-        history: 'Riwayat Belajar'
+        history: 'Riwayat Belajar',
+        quickActions: 'Aksi Cepat (Buka Lokal & Tambah Video)'
       };
       const mWrap = document.getElementById('adminMenuToggles');
       mWrap.innerHTML = '';
@@ -4797,16 +4802,19 @@
       state.rafId = requestAnimationFrame(renderLoop);
     })();
   </script>
-
-  <!-- Cloudflare D1 Live Sync Bridge (kompatibel penuh dengan skema D1 existing tanpa migrasi ulang) -->
+  <!-- Cloudflare D1 Full Persistence Bridge (Videos, Thumbnail, Quiz, Config, Rankings, Comments, Orders) -->
   <script>
     (function setupCloudflareD1Bridge() {
-      const apiBase = (location.protocol === 'http:' || location.protocol === 'https:') ? '' : null;
-      if (apiBase === null) return;
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      if (!isHttp) return;
 
-      async function apiReq(path, options) {
+      async function apiReq(path, options = {}) {
         try {
-          const res = await fetch(apiBase + path, options);
+          const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+          if (typeof adminCfg !== 'undefined' && adminCfg.password) {
+            headers['X-Admin-Password'] = adminCfg.password;
+          }
+          const res = await fetch(path, Object.assign({}, options, { headers }));
           if (!res.ok) return null;
           return await res.json();
         } catch {
@@ -4814,9 +4822,37 @@
         }
       }
 
-      apiReq('/api/bootstrap').then((data) => {
-        if (!data || !data.config) return;
-        if (typeof adminCfg !== 'undefined') {
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function toVideoPayload(v) {
+        return {
+          topic: v.topic,
+          subTopic: v.subTopic,
+          title: v.title,
+          duration: v.duration || 60,
+          description: v.description || '',
+          formula: v.formula || '',
+          uploadedUrl: (v.uploadedUrl && !String(v.uploadedUrl).startsWith('blob:')) ? v.uploadedUrl : '',
+          thumbnailUrl: v.thumbnailUrl || '',
+          thumbFit: v.thumbFit || 'cover',
+          thumbPos: v.thumbPos || 'center',
+          isLocked: typeof adminCfg !== 'undefined' ? adminCfg.lockedVideoIds.has(v.id) : false,
+          quiz: v.quiz || null
+        };
+      }
+
+      // 1. Load & merge videos + config + rankings + comments from Cloudflare D1 on startup
+      apiReq('/api/bootstrap', { method: 'GET' }).then((data) => {
+        if (!data) return;
+
+        if (data.config && typeof adminCfg !== 'undefined') {
           adminCfg.paywallEnabled = !!data.config.paywallEnabled;
           if (data.config.packagePrice) adminCfg.packagePrice = data.config.packagePrice;
           if (data.config.vipCode) adminCfg.vipCode = data.config.vipCode;
@@ -4824,31 +4860,216 @@
           if (Array.isArray(data.config.lockedVideoIds) && data.config.lockedVideoIds.length) {
             adminCfg.lockedVideoIds = new Set(data.config.lockedVideoIds);
           }
-          if (typeof applyAdminVisibility === 'function') applyAdminVisibility();
+          if (data.config.menuVisibility && Object.keys(data.config.menuVisibility).length) {
+            Object.assign(adminCfg.menuVisibility, data.config.menuVisibility);
+          }
+          if (data.config.cardVisibility && Object.keys(data.config.cardVisibility).length) {
+            Object.assign(adminCfg.cardVisibility, data.config.cardVisibility);
+          }
         }
+
+        if (Array.isArray(data.customVideos) && data.customVideos.length && typeof state !== 'undefined') {
+          data.customVideos.forEach((row) => {
+            const schema = (typeof MATERI_SCHEMA !== 'undefined' && MATERI_SCHEMA[row.topic]) || { accent: ['#155EEF', '#7028E8'] };
+            let parsedQuiz = null;
+            try { parsedQuiz = JSON.parse(row.quiz_json || 'null'); } catch {}
+            const mapped = {
+              id: Number(row.id),
+              topic: row.topic,
+              subTopic: row.sub_topic,
+              title: row.title,
+              duration: Number(row.duration || 60),
+              accentA: schema.accent[0],
+              accentB: schema.accent[1],
+              description: row.description || `Video materi ${row.sub_topic}`,
+              formula: row.formula || 'Poin kunci materi',
+              uploadedUrl: row.video_url || null,
+              thumbnailUrl: row.thumbnail_url || null,
+              thumbFit: row.thumb_fit || 'cover',
+              thumbPos: row.thumb_pos || 'center',
+              steps: [
+                { start: 0, title: 'Pembuka Materi' },
+                { start: 20, title: 'Pembahasan Inti' },
+                { start: 42, title: 'Kesimpulan Cepat' }
+              ],
+              subtitles: [
+                { start: 0, end: 25, text: row.title },
+                { start: 25, end: 60, text: row.formula || '' }
+              ],
+              quiz: parsedQuiz
+            };
+
+            const existingIdx = state.videos.findIndex((v) => v.id === mapped.id);
+            if (existingIdx >= 0) {
+              state.videos[existingIdx] = Object.assign({}, state.videos[existingIdx], mapped);
+            } else {
+              state.videos.unshift(mapped);
+            }
+
+            if (typeof adminCfg !== 'undefined') {
+              if (row.is_locked) adminCfg.lockedVideoIds.add(mapped.id);
+              else adminCfg.lockedVideoIds.delete(mapped.id);
+            }
+          });
+        }
+
         if (typeof wirdanDb !== 'undefined') {
           if (Array.isArray(data.rankings) && data.rankings.length) wirdanDb.rankings = data.rankings;
           if (Array.isArray(data.comments) && data.comments.length) wirdanDb.comments = data.comments;
-          if (typeof renderVideoPaidRanking === 'function') renderVideoPaidRanking();
-          if (typeof renderVideoComments === 'function' && typeof getCurrentVideo === 'function') {
-            renderVideoComments(getCurrentVideo().id);
-          }
+        }
+
+        if (typeof applyAdminVisibility === 'function') applyAdminVisibility();
+        if (typeof renderAll === 'function') renderAll();
+        if (typeof renderVideoPaidRanking === 'function') renderVideoPaidRanking();
+        if (typeof renderVideoComments === 'function' && typeof getCurrentVideo === 'function') {
+          renderVideoComments(getCurrentVideo().id);
         }
       });
 
+      // 2. Intercept Admin Video Upload / Edit form so video & thumbnail persist directly to Cloudflare D1
+      const uploadForm = document.getElementById('adminUploadForm');
+      if (uploadForm) {
+        uploadForm.addEventListener('submit', async () => {
+          const editId = Number(document.getElementById('admVidEditId')?.value || 0);
+          const fileInput = document.getElementById('admVidFile');
+          const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+
+          let embeddedVideoDataUrl = null;
+          if (file) {
+            if (file.size <= 1500000) {
+              embeddedVideoDataUrl = await readFileAsDataUrl(file);
+            } else if (typeof showToast === 'function') {
+              showToast('Info D1: File >1.5MB hanya disimpan metadatanya. Gunakan URL video (R2/MP4) agar tersimpan permanen.');
+            }
+          }
+
+          setTimeout(async () => {
+            if (typeof state === 'undefined' || !state.videos.length) return;
+            const vid = editId ? state.videos.find((v) => v.id === editId) : state.videos[0];
+            if (!vid) return;
+
+            if (embeddedVideoDataUrl) {
+              vid.uploadedUrl = embeddedVideoDataUrl;
+            }
+
+            const payload = toVideoPayload(vid);
+            if (editId) {
+              const res = await apiReq(`/api/admin/videos/${vid.id}`, {
+                method: 'PUT',
+                body: JSON.stringify(payload)
+              });
+              if (res && res.ok && typeof showToast === 'function') {
+                showToast('Perubahan video tersimpan ke Database D1 ✓');
+              }
+            } else {
+              const res = await apiReq('/api/admin/videos', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+              });
+              if (res && res.ok) {
+                if (res.id) {
+                  const wasLocked = adminCfg.lockedVideoIds.has(vid.id);
+                  adminCfg.lockedVideoIds.delete(vid.id);
+                  vid.id = Number(res.id);
+                  if (wasLocked) adminCfg.lockedVideoIds.add(vid.id);
+                }
+                if (typeof renderAdminPanel === 'function') renderAdminPanel();
+                if (typeof renderAll === 'function') renderAll();
+                if (typeof showToast === 'function') {
+                  showToast('Video baru berhasil disimpan ke Database D1 ✓');
+                }
+              }
+            }
+          }, 120);
+        });
+      }
+
+      // 3. Persist Admin Quiz Save & Delete to Cloudflare D1
+      const quizForm = document.getElementById('adminQuizForm');
+      if (quizForm) {
+        quizForm.addEventListener('submit', () => {
+          const vidId = Number(document.getElementById('admQuizVideoSelect')?.value || 0);
+          setTimeout(async () => {
+            const vid = state.videos.find((v) => v.id === vidId);
+            if (!vid) return;
+            const res = await apiReq(`/api/admin/videos/${vid.id}`, {
+              method: 'PUT',
+              body: JSON.stringify(toVideoPayload(vid))
+            });
+            if (res && res.ok && typeof showToast === 'function') {
+              showToast('Soal tersimpan ke Database D1 ✓');
+            }
+          }, 100);
+        });
+      }
+
+      const delQuizBtn = document.getElementById('admQuizDeleteBtn');
+      if (delQuizBtn) {
+        delQuizBtn.addEventListener('click', () => {
+          const vidId = Number(document.getElementById('admQuizVideoSelect')?.value || 0);
+          setTimeout(async () => {
+            const vid = state.videos.find((v) => v.id === vidId);
+            if (!vid) return;
+            await apiReq(`/api/admin/videos/${vid.id}`, {
+              method: 'PUT',
+              body: JSON.stringify(toVideoPayload(vid))
+            });
+          }, 100);
+        });
+      }
+
+      // 4. Sync Admin Config, Password, Video Delete & Thumbnail edits via saveAdminCfg hook
+      if (typeof saveAdminCfg === 'function') {
+        const origSaveAdmin = saveAdminCfg;
+        window.saveAdminCfg = function () {
+          origSaveAdmin();
+          if (adminCfg.isAdmin) {
+            apiReq('/api/admin/config', {
+              method: 'PUT',
+              body: JSON.stringify({
+                paywallEnabled: adminCfg.paywallEnabled,
+                packagePrice: adminCfg.packagePrice,
+                vipCode: adminCfg.vipCode,
+                allowDownload: adminCfg.allowDownload,
+                lockedVideoIds: Array.from(adminCfg.lockedVideoIds),
+                menuVisibility: adminCfg.menuVisibility,
+                cardVisibility: adminCfg.cardVisibility
+              })
+            });
+          }
+        };
+      }
+
+      // 5. Sync Registration, Quiz Attempts, Comments & Payment Orders to D1
       const idForm = document.getElementById('userIdentityForm');
       if (idForm) {
         idForm.addEventListener('submit', () => {
           const name = document.getElementById('identNameInput')?.value?.trim();
           const email = document.getElementById('identEmailInput')?.value?.trim();
           if (name && email) {
-            apiReq('/api/users/register', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name, email })
-            });
+            apiReq('/api/users/register', { method: 'POST', body: JSON.stringify({ name, email }) });
           }
         });
+      }
+
+      if (typeof recordQuizAttemptToDb === 'function') {
+        const origRecord = recordQuizAttemptToDb;
+        window.recordQuizAttemptToDb = function (vid, isCorrect) {
+          origRecord(vid, isCorrect);
+          if (wirdanDb.currentUser) {
+            apiReq('/api/quiz/attempt', {
+              method: 'POST',
+              body: JSON.stringify({
+                name: wirdanDb.currentUser.name,
+                email: wirdanDb.currentUser.email,
+                videoId: vid.id,
+                subTopic: vid.subTopic,
+                isCorrect,
+                isPaid: !!(adminCfg.userFullUnlocked || adminCfg.isAdmin)
+              })
+            });
+          }
+        };
       }
 
       const cmtForm = document.getElementById('videoCommentForm');
@@ -4856,12 +5077,7 @@
         cmtForm.addEventListener('submit', () => {
           setTimeout(() => {
             if (typeof wirdanDb !== 'undefined' && wirdanDb.comments.length) {
-              const latest = wirdanDb.comments[0];
-              apiReq('/api/comments', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(latest)
-              });
+              apiReq('/api/comments', { method: 'POST', body: JSON.stringify(wirdanDb.comments[0]) });
             }
           }, 80);
         });
@@ -4875,7 +5091,6 @@
               const ord = adminCfg.orders[0];
               apiReq('/api/orders', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   name: ord.name,
                   email: (typeof wirdanDb !== 'undefined' && wirdanDb.currentUser?.email) || '',

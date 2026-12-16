@@ -249,6 +249,100 @@ export default {
           return json({ ok: true });
         }
 
+        // POST /api/admin/videos (Simpan video baru ke D1)
+        if (pathname === '/api/admin/videos' && request.method === 'POST') {
+          if (!(await requireAdmin(request, env))) return json({ error: 'Unauthorized' }, 401);
+          const b = await request.json();
+          const topic = String(b.topic || 'TIU').trim();
+          const subTopic = String(b.subTopic || 'Umum').trim();
+          const title = String(b.title || '').trim();
+          if (!title) return json({ error: 'Judul video wajib diisi' }, 400);
+
+          const res = await env.DB.prepare(`
+            INSERT INTO videos (
+              topic, sub_topic, title, duration, description, formula,
+              video_url, thumbnail_url, thumb_fit, thumb_pos, is_locked, quiz_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            topic,
+            subTopic,
+            title,
+            Number(b.duration || 60),
+            String(b.description || ''),
+            String(b.formula || ''),
+            String(b.uploadedUrl || b.videoUrl || ''),
+            String(b.thumbnailUrl || ''),
+            String(b.thumbFit || 'cover'),
+            String(b.thumbPos || 'center'),
+            b.isLocked ? 1 : 0,
+            JSON.stringify(b.quiz || null)
+          ).run();
+
+          return json({ ok: true, id: res.meta?.last_row_id || Date.now() }, 201);
+        }
+
+        // PUT /api/admin/videos/:id (Update video, thumbnail, status kunci, atau soal di D1)
+        const vidIdMatch = pathname.match(/^\/api\/admin\/videos\/(\d+)$/);
+        if (vidIdMatch && request.method === 'PUT') {
+          if (!(await requireAdmin(request, env))) return json({ error: 'Unauthorized' }, 401);
+          const id = Number(vidIdMatch[1]);
+          const b = await request.json();
+          const exists = await env.DB.prepare('SELECT id FROM videos WHERE id = ?').bind(id).first();
+
+          if (exists) {
+            await env.DB.prepare(`
+              UPDATE videos
+              SET topic = ?, sub_topic = ?, title = ?, duration = ?, description = ?, formula = ?,
+                  video_url = ?, thumbnail_url = ?, thumb_fit = ?, thumb_pos = ?, is_locked = ?, quiz_json = ?
+              WHERE id = ?
+            `).bind(
+              String(b.topic || 'TIU'),
+              String(b.subTopic || 'Umum'),
+              String(b.title || 'Tanpa Judul'),
+              Number(b.duration || 60),
+              String(b.description || ''),
+              String(b.formula || ''),
+              String(b.uploadedUrl || b.videoUrl || ''),
+              String(b.thumbnailUrl || ''),
+              String(b.thumbFit || 'cover'),
+              String(b.thumbPos || 'center'),
+              b.isLocked ? 1 : 0,
+              JSON.stringify(b.quiz || null),
+              id
+            ).run();
+          } else {
+            await env.DB.prepare(`
+              INSERT INTO videos (
+                id, topic, sub_topic, title, duration, description, formula,
+                video_url, thumbnail_url, thumb_fit, thumb_pos, is_locked, quiz_json
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).bind(
+              id,
+              String(b.topic || 'TIU'),
+              String(b.subTopic || 'Umum'),
+              String(b.title || 'Tanpa Judul'),
+              Number(b.duration || 60),
+              String(b.description || ''),
+              String(b.formula || ''),
+              String(b.uploadedUrl || b.videoUrl || ''),
+              String(b.thumbnailUrl || ''),
+              String(b.thumbFit || 'cover'),
+              String(b.thumbPos || 'center'),
+              b.isLocked ? 1 : 0,
+              JSON.stringify(b.quiz || null)
+            ).run();
+          }
+          return json({ ok: true, id });
+        }
+
+        // DELETE /api/admin/videos/:id (Hapus video dari D1)
+        if (vidIdMatch && request.method === 'DELETE') {
+          if (!(await requireAdmin(request, env))) return json({ error: 'Unauthorized' }, 401);
+          const id = Number(vidIdMatch[1]);
+          await env.DB.prepare('DELETE FROM videos WHERE id = ?').bind(id).run();
+          return json({ ok: true, id });
+        }
+
         return json({ error: 'Endpoint tidak ditemukan' }, 404);
       } catch (err) {
         return json({ error: err?.message || 'Internal Server Error' }, 500);
