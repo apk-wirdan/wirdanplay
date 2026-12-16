@@ -2111,7 +2111,20 @@
 
       closeMobileSidebar();
       renderAll();
-      if (view === 'player') drawDemoFrame();
+      if (view === 'player') {
+        drawDemoFrame();
+        const cur = getCurrentVideo();
+        const embedFrame = document.getElementById('embedIframe');
+        if (cur && state.mode === 'embed' && embedFrame) {
+          const embedUrl = resolveEmbedVideoUrl(String(cur.uploadedUrl || '').trim());
+          if (embedUrl) {
+            requestAnimationFrame(() => {
+              embedFrame.src = 'about:blank';
+              requestAnimationFrame(() => { embedFrame.src = embedUrl; });
+            });
+          }
+        }
+      }
       if (view === 'analytics') renderAnalyticsView();
       if (view === 'gamification') renderGamificationView();
       if (view === 'certificate') renderCertificateView();
@@ -2379,8 +2392,8 @@
           openPaywallModal(vid.title);
           return;
         }
-        selectVideo(vid.id, true);
         switchView('player');
+        selectVideo(vid.id, true);
       });
       return card;
     }
@@ -2619,8 +2632,8 @@
       // YouTube standard, youtu.be, or Shorts
       const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
       if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`;
-      // Google Drive share link -> preview embed
-      const gdMatch = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([A-Za-z0-9_-]+)/);
+      // Google Drive share link (all formats) -> preview embed
+      const gdMatch = url.match(/drive\.google\.com\/(?:file\/d\/|open\?[^#]*id=|uc\?[^#]*id=)([A-Za-z0-9_-]+)/);
       if (gdMatch) return `https://drive.google.com/file/d/${gdMatch[1]}/preview`;
       return null;
     }
@@ -2669,11 +2682,13 @@
 
       if (embedUrl && embedFrame) {
         state.mode = 'embed';
-        embedFrame.src = embedUrl;
         embedFrame.classList.remove('hidden');
         el.demoCanvas.classList.add('hidden');
         el.centerPlayBtn.classList.add('hidden');
         if (customCtrl) customCtrl.classList.add('hidden');
+        if (state.activeView === 'player') {
+          requestAnimationFrame(() => { embedFrame.src = embedUrl; });
+        }
       } else if (rawUrl) {
         state.mode = 'local';
         el.videoEl.src = rawUrl;
@@ -2796,8 +2811,14 @@
     el.stageRatio169.addEventListener('click', () => applyRatio('16:9'));
 
     el.dashPlayNowBtn.addEventListener('click', () => {
+      const cur = getCurrentVideo();
+      if (!cur) { showToast('Belum ada video pembelajaran'); return; }
+      if (typeof isVideoLocked === 'function' && isVideoLocked(cur.id)) {
+        openPaywallModal(cur.title);
+        return;
+      }
       switchView('player');
-      startPlayback();
+      selectVideo(cur.id, true);
     });
 
     el.searchInput.addEventListener('input', () => {
@@ -3522,8 +3543,14 @@
 
     // Wire up Hero, 6 Featured Cards, Sidebar AI, AI Quiz, AI Drawer & Certificate listeners
     document.getElementById('heroQuickPlayBtn').addEventListener('click', () => {
+      const cur = getCurrentVideo();
+      if (!cur) { showToast('Belum ada video pembelajaran'); return; }
+      if (typeof isVideoLocked === 'function' && isVideoLocked(cur.id)) {
+        openPaywallModal(cur.title);
+        return;
+      }
       switchView('player');
-      if (!state.isPlaying) togglePlay();
+      selectVideo(cur.id, true);
     });
     document.getElementById('heroQuickQuizBtn').addEventListener('click', () => switchView('ai-quiz'));
     document.getElementById('heroQuickOtherBtn').addEventListener('click', () => switchView('certificate'));
@@ -4845,7 +4872,6 @@
       state.rafId = requestAnimationFrame(renderLoop);
     })();
   </script>
-
   <!-- Cloudflare D1 Full Persistence Bridge (Zero D1 Schema Changes) -->
   <script>
     (function setupCloudflareD1Bridge() {
