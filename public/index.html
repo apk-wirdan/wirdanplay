@@ -1254,7 +1254,11 @@
         <!-- TAB 2: UPLOAD & KELOLA VIDEO -->
         <div id="adminTabVideos" class="admin-tab-panel hidden grid-cols-1 lg:grid-cols-12 gap-5">
           <form id="adminUploadForm" class="lg:col-span-5 surface border rounded-3xl p-5 flex flex-col gap-3">
-            <h3 class="text-sm font-bold">Upload Video ke Sub-Materi</h3>
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="admVidFormHeading" class="text-sm font-bold">Upload Video ke Sub-Materi</h3>
+              <button id="admVidCancelEditBtn" type="button" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold surface-2 border text-rose-600 cursor-pointer">Batal Edit</button>
+            </div>
+            <input id="admVidEditId" type="hidden" value="" />
             <div>
               <label for="admVidTitle" class="block text-xs muted mb-1">Judul Video</label>
               <input id="admVidTitle" type="text" required placeholder="Contoh: Bedah Cepat Silogisme HOTS" class="w-full px-3 py-2 rounded-xl text-xs surface-2 border" />
@@ -1319,7 +1323,7 @@
               <span class="font-semibold">Kunci Video (Modul Berbayar / Premium)</span>
               <input id="admVidLocked" type="checkbox" checked class="w-4 h-4 accent-purple-600" />
             </label>
-            <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-xs font-semibold btn-wirdan cursor-pointer">
+            <button id="admVidSubmitBtn" type="submit" class="w-full px-4 py-2.5 rounded-xl text-xs font-semibold btn-wirdan cursor-pointer">
               ⬆ Upload &amp; Simpan Video
             </button>
           </form>
@@ -1385,9 +1389,14 @@
               <label for="admQuizExplain" class="block text-xs muted mb-1">Pembahasan Cerdas AI</label>
               <textarea id="admQuizExplain" rows="2" required class="w-full px-3 py-2 rounded-xl text-xs surface-2 border"></textarea>
             </div>
-            <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-xs font-semibold btn-wirdan cursor-pointer">
-              💾 Simpan Soal ke Video Sub-Materi
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="flex-1 px-4 py-2.5 rounded-xl text-xs font-semibold btn-wirdan cursor-pointer">
+                💾 Simpan Soal ke Video Sub-Materi
+              </button>
+              <button id="admQuizDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 cursor-pointer">
+                🗑 Hapus Soal
+              </button>
+            </div>
           </form>
 
           <div class="lg:col-span-4 surface border rounded-3xl p-5 flex flex-col gap-3">
@@ -3888,17 +3897,61 @@
         });
         thumbLabel.appendChild(thumbFileInp);
 
+        const editVidBtn = document.createElement('button');
+        editVidBtn.type = 'button';
+        editVidBtn.className = 'px-2 py-1 rounded-lg text-[10px] surface border hover:border-blue-500 cursor-pointer';
+        editVidBtn.textContent = '✎ Edit';
+        editVidBtn.title = 'Edit Video';
+        editVidBtn.addEventListener('click', () => startEditAdminVideo(v));
+
         const editQBtn = document.createElement('button');
         editQBtn.type = 'button';
         editQBtn.className = 'px-2 py-1 rounded-lg text-[10px] surface border hover:border-purple-500 cursor-pointer';
-        editQBtn.textContent = '✎ Soal';
+        editQBtn.textContent = v.quiz ? '✎ Soal' : '+ Soal';
         editQBtn.addEventListener('click', () => {
           document.getElementById('admQuizVideoSelect').value = String(v.id);
           loadQuizEditorForSelected();
           switchAdminTab('quiz');
         });
 
-        actions.append(lockBtn, thumbLabel, dlBtn, editQBtn);
+        const delVidBtn = document.createElement('button');
+        delVidBtn.type = 'button';
+        delVidBtn.className = 'px-2 py-1 rounded-lg text-[10px] surface border text-rose-600 hover:bg-rose-600 hover:text-white cursor-pointer transition';
+        delVidBtn.textContent = '🗑';
+        delVidBtn.title = 'Hapus Video';
+        delVidBtn.addEventListener('click', () => {
+          if (state.videos.length <= 1) {
+            showToast('Minimal harus tersisa 1 video di aplikasi');
+            return;
+          }
+          if (delVidBtn.dataset.confirm !== '1') {
+            delVidBtn.dataset.confirm = '1';
+            delVidBtn.textContent = 'Yakin?';
+            setTimeout(() => {
+              if (delVidBtn.dataset.confirm === '1') {
+                delVidBtn.dataset.confirm = '';
+                delVidBtn.textContent = '🗑';
+              }
+            }, 3000);
+            return;
+          }
+          state.videos = state.videos.filter((item) => item.id !== v.id);
+          adminCfg.lockedVideoIds.delete(v.id);
+          state.savedIds = state.savedIds.filter((id) => id !== v.id);
+          state.completedIds = state.completedIds.filter((id) => id !== v.id);
+          state.historyIds = state.historyIds.filter((id) => id !== v.id);
+          state.quizCorrectIds = state.quizCorrectIds.filter((id) => id !== v.id);
+          if (state.currentId === v.id && state.videos.length) {
+            selectVideo(state.videos[0].id, false);
+          }
+          saveState();
+          saveAdminCfg();
+          renderAdminPanel();
+          renderAll();
+          showToast(`Video "${v.title}" berhasil dihapus`);
+        });
+
+        actions.append(lockBtn, editVidBtn, thumbLabel, dlBtn, editQBtn, delVidBtn);
         row.appendChild(actions);
         vWrap.appendChild(row);
       });
@@ -4015,8 +4068,48 @@
     document.getElementById('admVidTopic').addEventListener('change', populateAdminSubTopics);
     document.getElementById('admQuizVideoSelect').addEventListener('change', loadQuizEditorForSelected);
 
+    function resetAdminVideoForm() {
+      document.getElementById('admVidEditId').value = '';
+      document.getElementById('admVidFormHeading').textContent = 'Upload Video ke Sub-Materi';
+      document.getElementById('admVidSubmitBtn').textContent = '⬆ Upload & Simpan Video';
+      document.getElementById('admVidCancelEditBtn').classList.add('hidden');
+      pendingAdminThumbDataUrl = null;
+      document.getElementById('admThumbPreviewWrap').classList.add('hidden');
+      document.getElementById('adminUploadForm').reset();
+      populateAdminSubTopics();
+    }
+
+    function startEditAdminVideo(v) {
+      document.getElementById('admVidEditId').value = String(v.id);
+      document.getElementById('admVidFormHeading').textContent = `Edit Video: ${v.subTopic}`;
+      document.getElementById('admVidSubmitBtn').textContent = '💾 Simpan Perubahan Video';
+      document.getElementById('admVidCancelEditBtn').classList.remove('hidden');
+      document.getElementById('admVidTitle').value = v.title || '';
+      document.getElementById('admVidTopic').value = v.topic || 'TIU';
+      populateAdminSubTopics();
+      document.getElementById('admVidSubTopic').value = v.subTopic || '';
+      document.getElementById('admVidUrl').value = (v.uploadedUrl && v.uploadedUrl.startsWith('http')) ? v.uploadedUrl : '';
+      document.getElementById('admVidFormula').value = v.formula || '';
+      document.getElementById('admVidLocked').checked = adminCfg.lockedVideoIds.has(v.id);
+      document.getElementById('admVidThumbFit').value = v.thumbFit || 'cover';
+      document.getElementById('admVidThumbPos').value = v.thumbPos || 'center';
+      if (v.thumbnailUrl && v.thumbnailUrl.startsWith('data:')) {
+        pendingAdminThumbDataUrl = v.thumbnailUrl;
+        document.getElementById('admVidThumbUrl').value = '';
+      } else {
+        pendingAdminThumbDataUrl = null;
+        document.getElementById('admVidThumbUrl').value = v.thumbnailUrl || '';
+      }
+      refreshAdminThumbPreview();
+      document.getElementById('adminUploadForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      showToast(`Mengedit video "${v.title}"`);
+    }
+
+    document.getElementById('admVidCancelEditBtn').addEventListener('click', resetAdminVideoForm);
+
     document.getElementById('adminUploadForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const editId = Number(document.getElementById('admVidEditId').value || 0);
       const title = document.getElementById('admVidTitle').value.trim();
       const topic = document.getElementById('admVidTopic').value;
       const subTopic = document.getElementById('admVidSubTopic').value;
@@ -4027,6 +4120,7 @@
       const thumbFit = document.getElementById('admVidThumbFit').value || 'cover';
       const thumbPos = document.getElementById('admVidThumbPos').value || 'center';
       const locked = document.getElementById('admVidLocked').checked;
+      const schema = MATERI_SCHEMA[topic] || MATERI_SCHEMA.TIU;
 
       let uploadedUrl = urlInput || null;
       if (fileInput.files && fileInput.files[0]) {
@@ -4034,8 +4128,32 @@
       }
       const thumbnailUrl = pendingAdminThumbDataUrl || thumbUrlInput || null;
 
-      const nextId = Math.max(...state.videos.map((v) => v.id)) + 1;
-      const schema = MATERI_SCHEMA[topic] || MATERI_SCHEMA.TIU;
+      if (editId) {
+        const existing = state.videos.find((v) => v.id === editId);
+        if (existing) {
+          existing.title = title;
+          existing.topic = topic;
+          existing.subTopic = subTopic;
+          existing.formula = formula;
+          existing.accentA = schema.accent[0];
+          existing.accentB = schema.accent[1];
+          if (uploadedUrl) existing.uploadedUrl = uploadedUrl;
+          if (thumbnailUrl) existing.thumbnailUrl = thumbnailUrl;
+          existing.thumbFit = thumbFit;
+          existing.thumbPos = thumbPos;
+          if (locked) adminCfg.lockedVideoIds.add(existing.id);
+          else adminCfg.lockedVideoIds.delete(existing.id);
+          if (state.currentId === existing.id) selectVideo(existing.id, false);
+          saveAdminCfg();
+          resetAdminVideoForm();
+          renderAdminPanel();
+          renderAll();
+          showToast(`Perubahan video "${title}" berhasil disimpan!`);
+          return;
+        }
+      }
+
+      const nextId = Math.max(0, ...state.videos.map((v) => v.id)) + 1;
       state.videos.unshift({
         id: nextId,
         topic,
@@ -4060,22 +4178,38 @@
           { start: 25, end: 60, text: formula }
         ],
         quiz: {
+          question: `Apa fokus utama dari materi "${title}"?`,
           q: `Apa fokus utama dari materi "${title}"?`,
           options: [`A. ${formula}`, 'B. Menjawab acak', 'C. Melewatkan soal', 'D. Tidak relevan'],
           answerIndex: 0,
+          explanation: `Fokus materi ini adalah: ${formula}.`,
           explain: `Fokus materi ini adalah: ${formula}.`
         }
       });
 
       if (locked) adminCfg.lockedVideoIds.add(nextId);
       saveAdminCfg();
-      pendingAdminThumbDataUrl = null;
-      document.getElementById('admThumbPreviewWrap').classList.add('hidden');
-      e.target.reset();
-      populateAdminSubTopics();
+      resetAdminVideoForm();
       renderAdminPanel();
       renderAll();
       showToast(`Video "${title}" berhasil diunggah!`);
+    });
+
+    document.getElementById('admQuizDeleteBtn').addEventListener('click', () => {
+      const vidId = Number(document.getElementById('admQuizVideoSelect').value);
+      const vid = state.videos.find((v) => v.id === vidId);
+      if (!vid) return;
+      if (!vid.quiz) {
+        showToast('Video ini belum memiliki soal');
+        return;
+      }
+      vid.quiz = null;
+      state.quizCorrectIds = state.quizCorrectIds.filter((id) => id !== vid.id);
+      saveState();
+      loadQuizEditorForSelected();
+      if (state.currentId === vid.id) renderQuiz(vid);
+      renderAdminPanel();
+      showToast(`Soal untuk "${vid.subTopic}" berhasil dihapus`);
     });
 
     let pendingAdminThumbDataUrl = null;
@@ -4465,24 +4599,71 @@
         return;
       }
       items.forEach((c) => {
+        if (!Array.isArray(c.replies)) c.replies = [];
         const card = document.createElement('div');
-        card.className = 'p-3 rounded-xl surface-2 border flex flex-col gap-1 text-xs';
+        card.className = 'p-3 rounded-xl surface-2 border flex flex-col gap-1.5 text-xs';
         const roleBadge = c.role === 'admin'
           ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold text-white" style="background:#7028E8">🛡 Admin</span>'
           : (c.role === 'full' ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold text-slate-900" style="background:#FFB020">★ Full</span>' : '<span class="px-1.5 py-0.5 rounded text-[9px] surface border muted">Peserta</span>');
+
         const head = document.createElement('div');
         head.className = 'flex items-center justify-between gap-2';
-        head.innerHTML = `
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-bold truncate">${c.name}</span>
-            ${roleBadge}
-          </div>
-          <span class="text-[10px] muted shrink-0">${c.time}</span>
-        `;
+        const leftMeta = document.createElement('div');
+        leftMeta.className = 'flex items-center gap-1.5 min-w-0';
+        leftMeta.innerHTML = `<span class="font-bold truncate">${c.name}</span>${roleBadge}`;
+
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-center gap-2 shrink-0';
+        const timeEl = document.createElement('span');
+        timeEl.className = 'text-[10px] muted';
+        timeEl.textContent = c.time;
+        rightMeta.appendChild(timeEl);
+
+        const body = document.createElement('p');
+        body.className = 'leading-relaxed';
+        body.textContent = c.text;
+
+        const replyForm = document.createElement('form');
+        replyForm.className = 'hidden mt-1.5 flex items-center gap-1.5';
+        const replyInp = document.createElement('input');
+        replyInp.type = 'text';
+        replyInp.required = true;
+        replyInp.placeholder = `Balas komentar ${c.name} sebagai Admin...`;
+        replyInp.className = 'flex-1 px-2.5 py-1.5 rounded-lg text-[11px] surface border focus:outline-none focus:border-purple-500';
+        const replySubmit = document.createElement('button');
+        replySubmit.type = 'submit';
+        replySubmit.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold btn-wirdan cursor-pointer shrink-0';
+        replySubmit.textContent = 'Kirim';
+        replyForm.append(replyInp, replySubmit);
+
+        replyForm.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const txt = replyInp.value.trim();
+          if (!txt) return;
+          c.replies.push({
+            id: Date.now(),
+            author: 'Admin WirdanPlay',
+            text: txt,
+            time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+          });
+          saveWirdanDb();
+          renderVideoComments(videoId);
+          showToast(`Balasan Admin untuk ${c.name} tersimpan`);
+        });
+
         if (adminCfg.isAdmin) {
+          const replyBtn = document.createElement('button');
+          replyBtn.type = 'button';
+          replyBtn.className = 'text-[10px] font-semibold text-purple-600 hover:underline cursor-pointer';
+          replyBtn.textContent = '↩ Balas';
+          replyBtn.addEventListener('click', () => {
+            replyForm.classList.toggle('hidden');
+            if (!replyForm.classList.contains('hidden')) replyInp.focus();
+          });
+
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
-          delBtn.className = 'text-[10px] text-rose-600 hover:underline ml-2 cursor-pointer';
+          delBtn.className = 'text-[10px] text-rose-600 hover:underline cursor-pointer';
           delBtn.textContent = 'Hapus';
           delBtn.addEventListener('click', () => {
             wirdanDb.comments = wirdanDb.comments.filter((x) => x.id !== c.id);
@@ -4490,12 +4671,45 @@
             renderVideoComments(videoId);
             showToast('Komentar dihapus oleh Admin');
           });
-          head.appendChild(delBtn);
+          rightMeta.append(replyBtn, delBtn);
         }
-        const body = document.createElement('p');
-        body.className = 'leading-relaxed';
-        body.textContent = c.text;
-        card.append(head, body);
+
+        head.append(leftMeta, rightMeta);
+        card.append(head, body, replyForm);
+
+        // Render existing Admin replies
+        if (c.replies.length) {
+          const repWrap = document.createElement('div');
+          repWrap.className = 'mt-1.5 pl-3 border-l-2 flex flex-col gap-1.5';
+          repWrap.style.borderColor = '#7028E8';
+          c.replies.forEach((r) => {
+            const repBox = document.createElement('div');
+            repBox.className = 'p-2 rounded-lg surface border flex flex-col gap-0.5';
+            const repHead = document.createElement('div');
+            repHead.className = 'flex items-center justify-between gap-2';
+            repHead.innerHTML = `<span class="text-[10px] font-bold text-purple-600">🛡 ${r.author}</span><span class="text-[9px] muted">${r.time}</span>`;
+            if (adminCfg.isAdmin) {
+              const delRep = document.createElement('button');
+              delRep.type = 'button';
+              delRep.className = 'text-[9px] text-rose-600 hover:underline cursor-pointer ml-2';
+              delRep.textContent = 'Hapus';
+              delRep.addEventListener('click', () => {
+                c.replies = c.replies.filter((item) => item.id !== r.id);
+                saveWirdanDb();
+                renderVideoComments(videoId);
+                showToast('Balasan Admin dihapus');
+              });
+              repHead.appendChild(delRep);
+            }
+            const repText = document.createElement('p');
+            repText.className = 'text-[11px] leading-snug';
+            repText.textContent = r.text;
+            repBox.append(repHead, repText);
+            repWrap.appendChild(repBox);
+          });
+          card.appendChild(repWrap);
+        }
+
         listEl.appendChild(card);
       });
     }
@@ -4584,7 +4798,7 @@
     })();
   </script>
 
-  <!-- Cloudflare D1 Live Sync Bridge (otomatis aktif saat di-deploy di Cloudflare Workers) -->
+  <!-- Cloudflare D1 Live Sync Bridge (kompatibel penuh dengan skema D1 existing tanpa migrasi ulang) -->
   <script>
     (function setupCloudflareD1Bridge() {
       const apiBase = (location.protocol === 'http:' || location.protocol === 'https:') ? '' : null;
@@ -4600,7 +4814,6 @@
         }
       }
 
-      // Sync bootstrap data from D1 on load
       apiReq('/api/bootstrap').then((data) => {
         if (!data || !data.config) return;
         if (typeof adminCfg !== 'undefined') {
@@ -4623,7 +4836,6 @@
         }
       });
 
-      // Hook registration, quiz attempt, comments, and payment orders to D1
       const idForm = document.getElementById('userIdentityForm');
       if (idForm) {
         idForm.addEventListener('submit', () => {
