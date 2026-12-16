@@ -831,7 +831,8 @@
 
           <div id="playerStage" class="stage-9-16 relative rounded-3xl overflow-hidden border-2 surface shadow-2xl select-none bg-slate-950">
             <canvas id="demoCanvas" class="w-full h-full block"></canvas>
-            <video id="videoEl" class="w-full h-full object-contain hidden" playsinline preload="metadata"></video>
+            <video id="videoEl" class="w-full h-full object-contain hidden bg-black" controls playsinline preload="metadata"></video>
+            <iframe id="embedIframe" class="w-full h-full hidden border-0 bg-black" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
 
             <div class="absolute top-3 inset-x-3 flex items-center justify-between pointer-events-none z-10">
               <span id="stageTopicPill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-600/90 text-white shadow">TIU</span>
@@ -851,7 +852,7 @@
               <span id="subtitleText" class="px-3 py-1.5 rounded-xl bg-black/75 text-white text-xs text-center leading-snug max-w-lg hidden"></span>
             </div>
 
-            <div class="absolute inset-x-0 bottom-0 px-3 pt-8 pb-3 bg-gradient-to-t from-black/95 via-black/70 to-transparent text-white z-20">
+            <div id="customPlayerControls" class="absolute inset-x-0 bottom-0 px-3 pt-8 pb-3 bg-gradient-to-t from-black/95 via-black/70 to-transparent text-white z-20">
               <div class="relative h-4 flex items-center mb-1.5">
                 <div class="relative w-full h-1.5 rounded-full bg-white/25 overflow-hidden">
                   <div id="playedBar" class="absolute inset-y-0 left-0 bg-blue-500" style="width: 0%"></div>
@@ -1283,8 +1284,8 @@
               <input id="admVidFile" type="file" accept="video/mp4,video/webm,video/ogg" class="w-full text-xs surface-2 border rounded-xl p-2" />
             </div>
             <div>
-              <label for="admVidUrl" class="block text-xs muted mb-1">Atau URL Video Langsung (Opsional)</label>
-              <input id="admVidUrl" type="url" placeholder="https://.../video.mp4" class="w-full px-3 py-2 rounded-xl text-xs surface-2 border" />
+              <label for="admVidUrl" class="block text-xs muted mb-1">URL Video (YouTube / Google Drive / MP4 Langsung — Disarankan untuk D1)</label>
+              <input id="admVidUrl" type="url" placeholder="https://youtu.be/... atau link Google Drive / .mp4" class="w-full px-3 py-2 rounded-xl text-xs surface-2 border" />
             </div>
             <div class="p-3 rounded-2xl surface-2 border flex flex-col gap-2">
               <div class="flex items-center justify-between">
@@ -2613,13 +2614,33 @@
       updateTimeControls();
     }
 
+    function resolveEmbedVideoUrl(url) {
+      if (!url) return null;
+      // YouTube standard, youtu.be, or Shorts
+      const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`;
+      // Google Drive share link -> preview embed
+      const gdMatch = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([A-Za-z0-9_-]+)/);
+      if (gdMatch) return `https://drive.google.com/file/d/${gdMatch[1]}/preview`;
+      return null;
+    }
+
     function selectVideo(videoId, autoPlay) {
       if (state.localUrl) {
         URL.revokeObjectURL(state.localUrl);
         state.localUrl = null;
       }
       el.videoEl.pause();
+      el.videoEl.removeAttribute('src');
       el.videoEl.classList.add('hidden');
+      const embedFrame = document.getElementById('embedIframe');
+      const customCtrl = document.getElementById('customPlayerControls');
+      if (embedFrame) {
+        embedFrame.src = 'about:blank';
+        embedFrame.classList.add('hidden');
+      }
+      if (customCtrl) customCtrl.classList.remove('hidden');
+      el.centerPlayBtn.classList.remove('hidden');
       el.demoCanvas.classList.remove('hidden');
 
       state.currentId = videoId;
@@ -2642,11 +2663,26 @@
         drawDemoFrame();
         return;
       }
-      if (vid.uploadedUrl) {
+
+      const rawUrl = String(vid.uploadedUrl || '').trim();
+      const embedUrl = resolveEmbedVideoUrl(rawUrl);
+
+      if (embedUrl && embedFrame) {
+        state.mode = 'embed';
+        embedFrame.src = embedUrl;
+        embedFrame.classList.remove('hidden');
+        el.demoCanvas.classList.add('hidden');
+        el.centerPlayBtn.classList.add('hidden');
+        if (customCtrl) customCtrl.classList.add('hidden');
+      } else if (rawUrl) {
         state.mode = 'local';
-        el.videoEl.src = vid.uploadedUrl;
+        el.videoEl.src = rawUrl;
+        el.videoEl.load();
         el.videoEl.classList.remove('hidden');
         el.demoCanvas.classList.add('hidden');
+        el.centerPlayBtn.classList.add('hidden');
+        if (customCtrl) customCtrl.classList.add('hidden');
+        if (autoPlay) el.videoEl.play().catch(() => {});
       } else {
         state.mode = 'demo';
       }
@@ -4150,6 +4186,8 @@
           if (locked) adminCfg.lockedVideoIds.add(existing.id);
           else adminCfg.lockedVideoIds.delete(existing.id);
           if (state.currentId === existing.id) selectVideo(existing.id, false);
+          const rawFile = (fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
+          window.dispatchEvent(new CustomEvent('wirdan:videoSaved', { detail: { isEdit: true, video: existing, file: rawFile } }));
           saveAdminCfg();
           resetAdminVideoForm();
           renderAdminPanel();
@@ -4193,7 +4231,10 @@
         }
       });
 
+      const createdVideo = state.videos[0];
+      const rawFile = (fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
       if (locked) adminCfg.lockedVideoIds.add(nextId);
+      window.dispatchEvent(new CustomEvent('wirdan:videoSaved', { detail: { isEdit: false, video: createdVideo, file: rawFile } }));
       saveAdminCfg();
       resetAdminVideoForm();
       renderAdminPanel();
@@ -4804,7 +4845,8 @@
       state.rafId = requestAnimationFrame(renderLoop);
     })();
   </script>
-  <!-- Cloudflare D1 Full Persistence Bridge (Videos, Thumbnail, Quiz, Config, Rankings, Comments, Orders) -->
+
+  <!-- Cloudflare D1 Full Persistence Bridge (Zero D1 Schema Changes) -->
   <script>
     (function setupCloudflareD1Bridge() {
       const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
@@ -4834,6 +4876,7 @@
       }
 
       function toVideoPayload(v) {
+        const safeUrl = (v.uploadedUrl && !String(v.uploadedUrl).startsWith('blob:')) ? v.uploadedUrl : '';
         return {
           topic: v.topic,
           subTopic: v.subTopic,
@@ -4841,7 +4884,7 @@
           duration: v.duration || 60,
           description: v.description || '',
           formula: v.formula || '',
-          uploadedUrl: (v.uploadedUrl && !String(v.uploadedUrl).startsWith('blob:')) ? v.uploadedUrl : '',
+          uploadedUrl: safeUrl,
           thumbnailUrl: v.thumbnailUrl || '',
           thumbFit: v.thumbFit || 'cover',
           thumbPos: v.thumbPos || 'center',
@@ -4900,13 +4943,9 @@
               ],
               quiz: parsedQuiz
             };
-
-            const existingIdx = state.videos.findIndex((v) => v.id === mapped.id);
-            if (existingIdx >= 0) {
-              state.videos[existingIdx] = Object.assign({}, state.videos[existingIdx], mapped);
-            } else {
-              state.videos.unshift(mapped);
-            }
+            const idx = state.videos.findIndex((v) => v.id === mapped.id);
+            if (idx >= 0) state.videos[idx] = Object.assign({}, state.videos[idx], mapped);
+            else state.videos.push(mapped);
 
             if (typeof adminCfg !== 'undefined') {
               if (row.is_locked) adminCfg.lockedVideoIds.add(mapped.id);
@@ -4921,95 +4960,66 @@
         }
 
         if (typeof applyAdminVisibility === 'function') applyAdminVisibility();
-        if (typeof selectVideo === 'function' && typeof state !== 'undefined' && state.videos.length) selectVideo(state.videos[0].id, false);
+        if (typeof selectVideo === 'function' && typeof state !== 'undefined' && state.videos.length) {
+          selectVideo(state.videos[0].id, false);
+        }
         if (typeof renderAll === 'function') renderAll();
         if (typeof renderVideoPaidRanking === 'function') renderVideoPaidRanking();
-        if (typeof renderVideoComments === 'function' && typeof getCurrentVideo === 'function') {
+        if (typeof renderVideoComments === 'function' && typeof getCurrentVideo === 'function' && getCurrentVideo()) {
           renderVideoComments(getCurrentVideo().id);
         }
       });
 
+      // 2. Reliable Video Upload & Edit persistence to Cloudflare D1 (captured BEFORE form reset!)
+      window.addEventListener('wirdan:videoSaved', async (ev) => {
+        const { isEdit, video, file } = ev.detail || {};
+        if (!video) return;
 
-      // Persist permanent video deletion & inline lock/thumbnail updates to D1
+        if (file) {
+          if (file.size <= 700000) {
+            const dataUrl = await readFileAsDataUrl(file);
+            if (dataUrl) video.uploadedUrl = dataUrl;
+          } else if (typeof showToast === 'function') {
+            showToast('File >700KB melampaui batas baris D1. Gunakan URL YouTube / Google Drive / MP4 agar video tersimpan permanen & bisa diputar!');
+          }
+        }
+
+        const payload = toVideoPayload(video);
+        if (isEdit) {
+          const res = await apiReq(`/api/admin/videos/${video.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+          if (res && res.ok && typeof showToast === 'function') showToast('Video & URL tersimpan ke Database D1 ✓');
+        } else {
+          const res = await apiReq('/api/admin/videos', { method: 'POST', body: JSON.stringify(payload) });
+          if (res && res.ok) {
+            if (res.id) {
+              const wasLocked = adminCfg.lockedVideoIds.has(video.id);
+              adminCfg.lockedVideoIds.delete(video.id);
+              video.id = Number(res.id);
+              if (wasLocked) adminCfg.lockedVideoIds.add(video.id);
+            }
+            if (typeof renderAdminPanel === 'function') renderAdminPanel();
+            if (typeof renderAll === 'function') renderAll();
+            if (typeof showToast === 'function') {
+              showToast(payload.uploadedUrl ? 'Video berhasil disimpan ke Database D1 ✓' : 'Data tersimpan ke D1 (isi URL YouTube/Drive/MP4 agar video dapat diputar)');
+            }
+          }
+        }
+      });
+
       window.addEventListener('wirdan:videoDeleted', async (ev) => {
         const id = ev?.detail?.id;
         if (!id) return;
         const res = await apiReq(`/api/admin/videos/${id}`, { method: 'DELETE' });
-        if (res && res.ok && typeof showToast === 'function') {
-          showToast('Video dihapus permanen dari Database D1 ✓');
-        }
+        if (res && res.ok && typeof showToast === 'function') showToast('Video dihapus permanen dari Database D1 ✓');
       });
 
       window.addEventListener('wirdan:videoUpdated', async (ev) => {
         const v = ev?.detail?.video;
         if (!v) return;
-        await apiReq(`/api/admin/videos/${v.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(toVideoPayload(v))
-        });
+        await apiReq(`/api/admin/videos/${v.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(v)) });
       });
 
-      // After loading D1 videos, select the first video cleanly if present
-
-      // 2. Intercept Admin Video Upload / Edit form so video & thumbnail persist directly to Cloudflare D1
-      const uploadForm = document.getElementById('adminUploadForm');
-      if (uploadForm) {
-        uploadForm.addEventListener('submit', async () => {
-          const editId = Number(document.getElementById('admVidEditId')?.value || 0);
-          const fileInput = document.getElementById('admVidFile');
-          const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-
-          let embeddedVideoDataUrl = null;
-          if (file) {
-            if (file.size <= 1500000) {
-              embeddedVideoDataUrl = await readFileAsDataUrl(file);
-            } else if (typeof showToast === 'function') {
-              showToast('Info D1: File >1.5MB hanya disimpan metadatanya. Gunakan URL video (R2/MP4) agar tersimpan permanen.');
-            }
-          }
-
-          setTimeout(async () => {
-            if (typeof state === 'undefined' || !state.videos.length) return;
-            const vid = editId ? state.videos.find((v) => v.id === editId) : state.videos[0];
-            if (!vid) return;
-
-            if (embeddedVideoDataUrl) {
-              vid.uploadedUrl = embeddedVideoDataUrl;
-            }
-
-            const payload = toVideoPayload(vid);
-            if (editId) {
-              const res = await apiReq(`/api/admin/videos/${vid.id}`, {
-                method: 'PUT',
-                body: JSON.stringify(payload)
-              });
-              if (res && res.ok && typeof showToast === 'function') {
-                showToast('Perubahan video tersimpan ke Database D1 ✓');
-              }
-            } else {
-              const res = await apiReq('/api/admin/videos', {
-                method: 'POST',
-                body: JSON.stringify(payload)
-              });
-              if (res && res.ok) {
-                if (res.id) {
-                  const wasLocked = adminCfg.lockedVideoIds.has(vid.id);
-                  adminCfg.lockedVideoIds.delete(vid.id);
-                  vid.id = Number(res.id);
-                  if (wasLocked) adminCfg.lockedVideoIds.add(vid.id);
-                }
-                if (typeof renderAdminPanel === 'function') renderAdminPanel();
-                if (typeof renderAll === 'function') renderAll();
-                if (typeof showToast === 'function') {
-                  showToast('Video baru berhasil disimpan ke Database D1 ✓');
-                }
-              }
-            }
-          }, 120);
-        });
-      }
-
-      // 3. Persist Admin Quiz Save & Delete to Cloudflare D1
+      // 3. Quiz Save & Delete persistence to D1
       const quizForm = document.getElementById('adminQuizForm');
       if (quizForm) {
         quizForm.addEventListener('submit', () => {
@@ -5017,13 +5027,8 @@
           setTimeout(async () => {
             const vid = state.videos.find((v) => v.id === vidId);
             if (!vid) return;
-            const res = await apiReq(`/api/admin/videos/${vid.id}`, {
-              method: 'PUT',
-              body: JSON.stringify(toVideoPayload(vid))
-            });
-            if (res && res.ok && typeof showToast === 'function') {
-              showToast('Soal tersimpan ke Database D1 ✓');
-            }
+            const res = await apiReq(`/api/admin/videos/${vid.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(vid)) });
+            if (res && res.ok && typeof showToast === 'function') showToast('Soal tersimpan ke Database D1 ✓');
           }, 100);
         });
       }
@@ -5035,15 +5040,12 @@
           setTimeout(async () => {
             const vid = state.videos.find((v) => v.id === vidId);
             if (!vid) return;
-            await apiReq(`/api/admin/videos/${vid.id}`, {
-              method: 'PUT',
-              body: JSON.stringify(toVideoPayload(vid))
-            });
+            await apiReq(`/api/admin/videos/${vid.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(vid)) });
           }, 100);
         });
       }
 
-      // 4. Sync Admin Config, Password, Video Delete & Thumbnail edits via saveAdminCfg hook
+      // 4. Sync Admin Config, Registration, Quiz Attempts, Comments & Payment Orders to D1
       if (typeof saveAdminCfg === 'function') {
         const origSaveAdmin = saveAdminCfg;
         window.saveAdminCfg = function () {
@@ -5065,15 +5067,12 @@
         };
       }
 
-      // 5. Sync Registration, Quiz Attempts, Comments & Payment Orders to D1
       const idForm = document.getElementById('userIdentityForm');
       if (idForm) {
         idForm.addEventListener('submit', () => {
           const name = document.getElementById('identNameInput')?.value?.trim();
           const email = document.getElementById('identEmailInput')?.value?.trim();
-          if (name && email) {
-            apiReq('/api/users/register', { method: 'POST', body: JSON.stringify({ name, email }) });
-          }
+          if (name && email) apiReq('/api/users/register', { method: 'POST', body: JSON.stringify({ name, email }) });
         });
       }
 
