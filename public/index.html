@@ -1460,7 +1460,7 @@
             <h3 class="text-sm font-bold">Ubah Password Mode Admin</h3>
             <div>
               <label for="admOldPass" class="block text-xs muted mb-1">Password Saat Ini</label>
-              <input id="admOldPass" type="password" required placeholder="Default: admin123" class="w-full px-3 py-2 rounded-xl text-xs surface-2 border" />
+              <input id="admOldPass" type="password" required placeholder="Masukkan password Admin" class="w-full px-3 py-2 rounded-xl text-xs surface-2 border" />
             </div>
             <div>
               <label for="admNewPass" class="block text-xs muted mb-1">Password Baru (min. 4 karakter)</label>
@@ -1911,6 +1911,40 @@
     const ctx = el.demoCanvas.getContext('2d');
 
     let toastTimer = null;
+    function escHtml(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function compressImageFileToDataUrl(file, maxW = 720, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onerror = () => resolve(null);
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => resolve(reader.result);
+          img.onload = () => {
+            const scale = img.width > maxW ? (maxW / img.width) : 1;
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            try {
+              const webp = c.toDataURL('image/webp', quality);
+              resolve(webp && webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', quality));
+            } catch {
+              resolve(c.toDataURL('image/jpeg', quality));
+            }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     function showToast(msg) {
       el.toast.textContent = msg;
       el.toast.classList.remove('opacity-0');
@@ -2130,12 +2164,10 @@
       if (view === 'certificate') renderCertificateView();
       if (view === 'admin') renderAdminPanel();
       if (view === 'ai-quiz') {
-        switchView('player');
-        setTimeout(() => {
-          const q = document.getElementById('quizCard');
-          if (q) q.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
-        return;
+        const qText = document.getElementById('aiQuizQuestionText');
+        if (typeof loadNextAiQuestion === 'function' && (!qText || !qText.textContent.trim())) {
+          loadNextAiQuestion(false);
+        }
       }
     }
 
@@ -2722,7 +2754,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs surface-2 border hover:border-blue-500 transition cursor-pointer';
-          btn.innerHTML = `<span class="font-mono font-semibold text-blue-600">${formatTime(st.start)}</span><span>${st.title}</span>`;
+          btn.innerHTML = `<span class="font-mono font-semibold text-blue-600">${formatTime(st.start)}</span><span>${escHtml(st.title)}</span>`;
           btn.addEventListener('click', () => {
             seekTo(st.start);
             startPlayback();
@@ -2951,11 +2983,13 @@
         quiz: null,
       });
 
+      const createdQuickVideo = state.videos[0];
+      window.dispatchEvent(new CustomEvent('wirdan:videoSaved', { detail: { isEdit: false, video: createdQuickVideo, file: null } }));
       el.addVideoForm.reset();
       toggleModal(false);
-      selectVideo(nextId, true);
       switchView('player');
-      showToast('Video baru ditambahkan');
+      selectVideo(nextId, true);
+      showToast('Menyimpan video baru...');
     });
 
     document.addEventListener('keydown', (evt) => {
@@ -3291,8 +3325,8 @@
       document.getElementById('anlStartWeakBtn').onclick = () => {
         const target = state.videos.find(v => v.topic === focusTopic && !state.completedIds.includes(v.id)) || state.videos.find(v => v.topic === focusTopic);
         if (target) {
-          selectVideo(target.id, true);
           switchView('player');
+          selectVideo(target.id, true);
         }
       };
 
@@ -3916,8 +3950,8 @@
         row.className = 'p-2.5 rounded-xl surface-2 border flex flex-wrap items-center justify-between gap-2 text-xs';
         row.innerHTML = `
           <div class="min-w-0 flex-1">
-            <p class="font-bold truncate">${v.title}</p>
-            <p class="text-[10px] muted">${v.topic} · ${v.subTopic} ${v.uploadedUrl ? '· 🎬 Video Terunggah' : ''}</p>
+            <p class="font-bold truncate">${escHtml(v.title)}</p>
+            <p class="text-[10px] muted">${escHtml(v.topic)} · ${escHtml(v.subTopic)} ${v.uploadedUrl ? '· 🎬 Video Terunggah' : ''}</p>
           </div>
         `;
         const actions = document.createElement('div');
@@ -3953,20 +3987,18 @@
         thumbFileInp.type = 'file';
         thumbFileInp.accept = 'image/*';
         thumbFileInp.className = 'hidden';
-        thumbFileInp.addEventListener('change', (ev) => {
+        thumbFileInp.addEventListener('change', async (ev) => {
           const f = ev.target.files && ev.target.files[0];
           if (!f) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            v.thumbnailUrl = reader.result;
-            v.thumbFit = v.thumbFit || 'cover';
-            v.thumbPos = v.thumbPos || 'center';
-            window.dispatchEvent(new CustomEvent('wirdan:videoUpdated', { detail: { video: v } }));
-            renderAdminPanel();
-            renderAll();
-            showToast(`Thumbnail untuk "${v.title}" diperbarui`);
-          };
-          reader.readAsDataURL(f);
+          const compressed = await compressImageFileToDataUrl(f, 720, 0.78);
+          if (!compressed) { showToast('Gagal memproses gambar thumbnail'); return; }
+          v.thumbnailUrl = compressed;
+          v.thumbFit = v.thumbFit || 'cover';
+          v.thumbPos = v.thumbPos || 'center';
+          window.dispatchEvent(new CustomEvent('wirdan:videoUpdated', { detail: { video: v } }));
+          renderAdminPanel();
+          renderAll();
+          showToast(`Thumbnail untuk "${v.title}" dikompresi & diperbarui`);
         });
         thumbLabel.appendChild(thumbFileInp);
 
@@ -4028,7 +4060,7 @@
       // 5. Quiz selector
       const qSel = document.getElementById('admQuizVideoSelect');
       const prevVal = qSel.value;
-      qSel.innerHTML = state.videos.map((v) => `<option value="${v.id}">[${v.topic}] ${v.subTopic} — ${v.title}</option>`).join('');
+      qSel.innerHTML = state.videos.map((v) => `<option value="${v.id}">[${escHtml(v.topic)}] ${escHtml(v.subTopic)} — ${escHtml(v.title)}</option>`).join('');
       if (prevVal) qSel.value = prevVal;
       loadQuizEditorForSelected();
 
@@ -4048,8 +4080,8 @@
           item.className = 'p-3 rounded-2xl surface-2 border flex flex-wrap items-center justify-between gap-2 text-xs';
           item.innerHTML = `
             <div>
-              <p class="font-bold">${ord.name} · <span class="text-blue-600">${ord.method}</span></p>
-              <p class="text-[11px] muted">Ref: ${ord.ref} · ${ord.time} · Status: <strong>${ord.status}</strong></p>
+              <p class="font-bold">${escHtml(ord.name)} · <span class="text-blue-600">${escHtml(ord.method)}</span>${ord.email ? ` · <span class="text-[10px] muted">${escHtml(ord.email)}</span>` : ''}</p>
+              <p class="text-[11px] muted">Ref: ${escHtml(ord.ref)} · ${escHtml(ord.time)} · Status: <strong>${escHtml(ord.status)}</strong></p>
             </div>
           `;
           if (ord.status === 'Menunggu Verifikasi') {
@@ -4058,13 +4090,15 @@
             approveBtn.className = 'px-3 py-1.5 rounded-xl text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer';
             approveBtn.textContent = '✓ Setujui Full';
             approveBtn.addEventListener('click', () => {
-              ord.status = 'Disetujui (Full Aktif)';
-              adminCfg.userFullUnlocked = true;
-              saveAdminCfg();
-              applyAdminVisibility();
-              renderAdminPanel();
-              renderDashboard();
-              showToast(`Pembayaran ${ord.name} disetujui! Paket Full aktif.`);
+              const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+              if (isHttp && ord.id) {
+                window.dispatchEvent(new CustomEvent('wirdan:orderApproved', { detail: { order: ord } }));
+              } else {
+                ord.status = 'Disetujui (Full Aktif)';
+                saveAdminCfg();
+                renderAdminPanel();
+                showToast(`Pembayaran ${ord.name} disetujui!`);
+              }
             });
             item.appendChild(approveBtn);
           }
@@ -4091,10 +4125,51 @@
       document.getElementById('adminLoginModal').classList.remove('flex');
     });
 
-    document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const entered = document.getElementById('adminLoginPassInput').value;
       const errEl = document.getElementById('adminLoginErr');
+      errEl.classList.add('hidden');
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      if (isHttp) {
+        try {
+          const resp = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: entered })
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            errEl.textContent = data.error || 'Password admin salah.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          adminCfg.password = entered;
+          adminCfg.isAdmin = true;
+          if (data.vipCode) adminCfg.vipCode = data.vipCode;
+          if (Array.isArray(data.orders)) {
+            adminCfg.orders = data.orders.map((o) => ({
+              id: Number(o.id),
+              name: o.buyer_name || '',
+              email: o.buyer_email || '',
+              method: o.method || 'QRIS GoPay',
+              ref: o.ref_note || '',
+              status: o.status || 'Menunggu Verifikasi',
+              time: o.created_at || ''
+            }));
+          }
+          document.getElementById('adminLoginModal').classList.add('hidden');
+          document.getElementById('adminLoginModal').classList.remove('flex');
+          applyAdminVisibility();
+          switchView('admin');
+          showToast('Berhasil masuk Mode Admin (terhubung ke D1 ✓)');
+          return;
+        } catch {
+          errEl.textContent = 'Gagal terhubung ke server Cloudflare.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
       if (entered === adminCfg.password) {
         adminCfg.isAdmin = true;
         document.getElementById('adminLoginModal').classList.add('hidden');
@@ -4103,7 +4178,7 @@
         switchView('admin');
         showToast('Berhasil masuk Mode Admin');
       } else {
-        errEl.textContent = 'Password admin salah. Default: admin123';
+        errEl.textContent = 'Password admin salah.';
         errEl.classList.remove('hidden');
       }
     });
@@ -4303,19 +4378,16 @@
       img.style.objectPosition = pos;
       wrap.classList.remove('hidden');
     }
-    document.getElementById('admVidThumbFile').addEventListener('change', (ev) => {
+    document.getElementById('admVidThumbFile').addEventListener('change', async (ev) => {
       const f = ev.target.files && ev.target.files[0];
       if (!f) {
         pendingAdminThumbDataUrl = null;
         refreshAdminThumbPreview();
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        pendingAdminThumbDataUrl = reader.result;
-        refreshAdminThumbPreview();
-      };
-      reader.readAsDataURL(f);
+      const compressed = await compressImageFileToDataUrl(f, 720, 0.78);
+      pendingAdminThumbDataUrl = compressed || null;
+      refreshAdminThumbPreview();
     });
     document.getElementById('admVidThumbUrl').addEventListener('input', refreshAdminThumbPreview);
     document.getElementById('admVidThumbFit').addEventListener('change', refreshAdminThumbPreview);
@@ -4381,17 +4453,44 @@
       showToast(adminCfg.userFullUnlocked ? 'Akses Full Sub-Materi diaktifkan' : 'Akses Full dikembalikan ke mode pengguna gratis');
     });
 
-    document.getElementById('adminPassForm').addEventListener('submit', (e) => {
+    document.getElementById('adminPassForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const oldP = document.getElementById('admOldPass').value;
       const newP = document.getElementById('admNewPass').value;
       const cnfP = document.getElementById('admConfirmPass').value;
-      if (oldP !== adminCfg.password) {
-        showToast('Password saat ini tidak cocok');
+      if (newP.length < 4) {
+        showToast('Password baru minimal 4 karakter');
         return;
       }
       if (newP !== cnfP) {
         showToast('Konfirmasi password baru tidak cocok');
+        return;
+      }
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      if (isHttp) {
+        try {
+          const resp = await fetch('/api/admin/password', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Password': oldP },
+            body: JSON.stringify({ newPassword: newP })
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            showToast(data.error || 'Password saat ini tidak cocok di server D1');
+            return;
+          }
+          adminCfg.password = newP;
+          try { localStorage.setItem('wirdan_admin_pass', newP); } catch {}
+          e.target.reset();
+          showToast('Password Admin berhasil diperbarui di Database D1 ✓');
+          return;
+        } catch {
+          showToast('Gagal memperbarui password ke server D1');
+          return;
+        }
+      }
+      if (oldP !== adminCfg.password) {
+        showToast('Password saat ini tidak cocok');
         return;
       }
       adminCfg.password = newP;
@@ -4451,9 +4550,40 @@
       showToast('Konfirmasi pembayaran terkirim! Admin dapat menyetujui di Panel Mode Admin.');
     });
 
-    document.getElementById('vipCodeForm').addEventListener('submit', (e) => {
+    document.getElementById('vipCodeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const code = document.getElementById('vipCodeInput').value.trim();
+      if (!code) return;
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      if (isHttp) {
+        try {
+          const resp = await fetch('/api/vip/redeem', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              code,
+              email: (typeof wirdanDb !== 'undefined' && wirdanDb.currentUser?.email) || '',
+              name: (typeof wirdanDb !== 'undefined' && wirdanDb.currentUser?.name) || ''
+            })
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            showToast(data.error || 'Kode Aktivasi VIP tidak valid');
+            return;
+          }
+          adminCfg.userFullUnlocked = true;
+          saveAdminCfg();
+          applyAdminVisibility();
+          renderDashboard();
+          renderVideoPaidRanking();
+          closePaywallModal();
+          showToast('Kode VIP valid! Seluruh sub-materi & Papan Peringkat Resmi kini terbuka.');
+          return;
+        } catch {
+          showToast('Gagal memverifikasi Kode VIP ke server.');
+          return;
+        }
+      }
       if (code.toUpperCase() === adminCfg.vipCode.toUpperCase()) {
         adminCfg.userFullUnlocked = true;
         saveAdminCfg();
@@ -4652,7 +4782,7 @@
           <div class="px-3 py-2 rounded-xl border flex items-center justify-between text-xs ${isMe ? 'font-bold' : 'surface-2'}" style="${isMe ? 'background:rgba(21,94,239,0.14); border-color:#06C8E8;' : ''}">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0" style="background:${idx === 0 ? '#FFB020' : (idx === 1 ? '#7028E8' : '#155EEF')}">${idx + 1}</span>
-              <span class="truncate">${u.name}</span>
+              <span class="truncate">${escHtml(u.name)}</span>
               <span class="text-[10px] font-bold text-amber-600 shrink-0">★ Full</span>
             </div>
             <span class="font-mono font-bold shrink-0">${u.score} Poin</span>
@@ -4684,7 +4814,7 @@
         head.className = 'flex items-center justify-between gap-2';
         const leftMeta = document.createElement('div');
         leftMeta.className = 'flex items-center gap-1.5 min-w-0';
-        leftMeta.innerHTML = `<span class="font-bold truncate">${c.name}</span>${roleBadge}`;
+        leftMeta.innerHTML = `<span class="font-bold truncate">${escHtml(c.name)}</span>${roleBadge}`;
 
         const rightMeta = document.createElement('div');
         rightMeta.className = 'flex items-center gap-2 shrink-0';
@@ -4714,15 +4844,16 @@
           ev.preventDefault();
           const txt = replyInp.value.trim();
           if (!txt) return;
-          c.replies.push({
+          const replyObj = {
             id: Date.now(),
             author: 'Admin WirdanPlay',
             text: txt,
             time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-          });
+          };
+          c.replies.push(replyObj);
           saveWirdanDb();
           renderVideoComments(videoId);
-          showToast(`Balasan Admin untuk ${c.name} tersimpan`);
+          window.dispatchEvent(new CustomEvent('wirdan:commentReplied', { detail: { videoId, parentId: c.id, reply: replyObj } }));
         });
 
         if (adminCfg.isAdmin) {
@@ -4740,10 +4871,11 @@
           delBtn.className = 'text-[10px] text-rose-600 hover:underline cursor-pointer';
           delBtn.textContent = 'Hapus';
           delBtn.addEventListener('click', () => {
-            wirdanDb.comments = wirdanDb.comments.filter((x) => x.id !== c.id);
+            const delId = c.id;
+            wirdanDb.comments = wirdanDb.comments.filter((x) => x.id !== delId);
             saveWirdanDb();
             renderVideoComments(videoId);
-            showToast('Komentar dihapus oleh Admin');
+            window.dispatchEvent(new CustomEvent('wirdan:commentDeleted', { detail: { id: delId, isReply: false } }));
           });
           rightMeta.append(replyBtn, delBtn);
         }
@@ -4761,17 +4893,18 @@
             repBox.className = 'p-2 rounded-lg surface border flex flex-col gap-0.5';
             const repHead = document.createElement('div');
             repHead.className = 'flex items-center justify-between gap-2';
-            repHead.innerHTML = `<span class="text-[10px] font-bold text-purple-600">🛡 ${r.author}</span><span class="text-[9px] muted">${r.time}</span>`;
+            repHead.innerHTML = `<span class="text-[10px] font-bold text-purple-600">🛡 ${escHtml(r.author)}</span><span class="text-[9px] muted">${escHtml(r.time)}</span>`;
             if (adminCfg.isAdmin) {
               const delRep = document.createElement('button');
               delRep.type = 'button';
               delRep.className = 'text-[9px] text-rose-600 hover:underline cursor-pointer ml-2';
               delRep.textContent = 'Hapus';
               delRep.addEventListener('click', () => {
-                c.replies = c.replies.filter((item) => item.id !== r.id);
+                const delRepId = r.id;
+                c.replies = c.replies.filter((item) => item.id !== delRepId);
                 saveWirdanDb();
                 renderVideoComments(videoId);
-                showToast('Balasan Admin dihapus');
+                window.dispatchEvent(new CustomEvent('wirdan:commentDeleted', { detail: { id: delRepId, isReply: true } }));
               });
               repHead.appendChild(delRep);
             }
@@ -4842,20 +4975,22 @@
       const cur = getCurrentVideo();
       if (!cur) { showToast('Pilih atau unggah video terlebih dahulu'); return; }
       const role = adminCfg.isAdmin ? 'admin' : (adminCfg.userFullUnlocked ? 'full' : 'free');
-      wirdanDb.comments.unshift({
+      const newComment = {
         id: Date.now(),
         videoId: cur.id,
         name,
         email,
         role,
         text,
+        replies: [],
         time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-      });
+      };
+      wirdanDb.comments.unshift(newComment);
       saveWirdanDb();
       syncUserIdentityUI();
       document.getElementById('commentTextInput').value = '';
       renderVideoComments(cur.id);
-      showToast('Komentar tersimpan ke database');
+      window.dispatchEvent(new CustomEvent('wirdan:commentCreated', { detail: { comment: newComment } }));
     });
 
     (function init() {
@@ -4881,14 +5016,17 @@
       async function apiReq(path, options = {}) {
         try {
           const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-          if (typeof adminCfg !== 'undefined' && adminCfg.password) {
+          if (typeof adminCfg !== 'undefined' && adminCfg.isAdmin && adminCfg.password) {
             headers['X-Admin-Password'] = adminCfg.password;
           }
           const res = await fetch(path, Object.assign({}, options, { headers }));
-          if (!res.ok) return null;
-          return await res.json();
-        } catch {
-          return null;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            return { ok: false, status: res.status, error: data.error || `Gagal (${res.status})` };
+          }
+          return Object.assign({ ok: true }, data);
+        } catch (err) {
+          return { ok: false, status: 0, error: 'Gagal terhubung ke server Cloudflare' };
         }
       }
 
@@ -4919,17 +5057,51 @@
         };
       }
 
-      // 1. Load & merge videos + config + rankings + comments from Cloudflare D1 on startup
-      apiReq('/api/bootstrap', { method: 'GET' }).then((data) => {
-        if (!data) return;
+      function hydrateCommentsFromFlat(flatRows) {
+        const top = [];
+        const replyRows = [];
+        (flatRows || []).forEach((row) => {
+          const txt = String(row.text || '');
+          const m = txt.match(/^\[\[REPLY:(\d+)\]\]([\s\S]*)$/);
+          if (row.role === 'admin_reply' || m) {
+            replyRows.push({
+              id: Number(row.id),
+              parentId: m ? Number(m[1]) : 0,
+              author: row.name || 'Admin WirdanPlay',
+              text: m ? m[2] : txt,
+              time: row.time || ''
+            });
+          } else {
+            top.push({
+              id: Number(row.id),
+              videoId: Number(row.videoId),
+              name: row.name,
+              email: row.email,
+              role: row.role || 'free',
+              text: txt,
+              time: row.time || '',
+              replies: []
+            });
+          }
+        });
+        const byId = new Map(top.map((c) => [c.id, c]));
+        replyRows.reverse().forEach((rep) => {
+          const parent = byId.get(rep.parentId);
+          if (parent) parent.replies.push(rep);
+        });
+        return top;
+      }
+
+      // 1. Load & merge videos + config + rankings + comments + user paid status from Cloudflare D1 on startup
+      apiReq('/api/bootstrap', { method: 'GET' }).then(async (data) => {
+        if (!data || !data.ok) return;
 
         if (data.config && typeof adminCfg !== 'undefined') {
           adminCfg.paywallEnabled = !!data.config.paywallEnabled;
           if (data.config.packagePrice) adminCfg.packagePrice = data.config.packagePrice;
-          if (data.config.vipCode) adminCfg.vipCode = data.config.vipCode;
           adminCfg.allowDownload = !!data.config.allowDownload;
-          if (Array.isArray(data.config.lockedVideoIds) && data.config.lockedVideoIds.length) {
-            adminCfg.lockedVideoIds = new Set(data.config.lockedVideoIds);
+          if (Array.isArray(data.config.lockedVideoIds)) {
+            adminCfg.lockedVideoIds = new Set(data.config.lockedVideoIds.map(Number));
           }
           if (data.config.menuVisibility && Object.keys(data.config.menuVisibility).length) {
             Object.assign(adminCfg.menuVisibility, data.config.menuVisibility);
@@ -4939,8 +5111,8 @@
           }
         }
 
-        if (Array.isArray(data.customVideos) && data.customVideos.length && typeof state !== 'undefined') {
-          data.customVideos.forEach((row) => {
+        if (Array.isArray(data.customVideos) && typeof state !== 'undefined') {
+          state.videos = data.customVideos.map((row) => {
             const schema = (typeof MATERI_SCHEMA !== 'undefined' && MATERI_SCHEMA[row.topic]) || { accent: ['#155EEF', '#7028E8'] };
             let parsedQuiz = null;
             try { parsedQuiz = JSON.parse(row.quiz_json || 'null'); } catch {}
@@ -4969,23 +5141,29 @@
               ],
               quiz: parsedQuiz
             };
-            const idx = state.videos.findIndex((v) => v.id === mapped.id);
-            if (idx >= 0) state.videos[idx] = Object.assign({}, state.videos[idx], mapped);
-            else state.videos.push(mapped);
-
             if (typeof adminCfg !== 'undefined') {
               if (row.is_locked) adminCfg.lockedVideoIds.add(mapped.id);
               else adminCfg.lockedVideoIds.delete(mapped.id);
             }
+            return mapped;
           });
         }
 
         if (typeof wirdanDb !== 'undefined') {
-          if (Array.isArray(data.rankings) && data.rankings.length) wirdanDb.rankings = data.rankings;
-          if (Array.isArray(data.comments) && data.comments.length) wirdanDb.comments = data.comments;
+          if (Array.isArray(data.rankings)) wirdanDb.rankings = data.rankings;
+          if (Array.isArray(data.comments)) wirdanDb.comments = hydrateCommentsFromFlat(data.comments);
+
+          // Sinkronkan status akses Full user terdaftar langsung dari D1
+          if (wirdanDb.currentUser && wirdanDb.currentUser.email) {
+            const st = await apiReq(`/api/users/status?email=${encodeURIComponent(wirdanDb.currentUser.email)}`, { method: 'GET' });
+            if (st && st.ok && typeof st.isPaid === 'boolean' && typeof adminCfg !== 'undefined') {
+              adminCfg.userFullUnlocked = st.isPaid;
+            }
+          }
         }
 
         if (typeof applyAdminVisibility === 'function') applyAdminVisibility();
+        if (typeof syncUserIdentityUI === 'function') syncUserIdentityUI();
         if (typeof selectVideo === 'function' && typeof state !== 'undefined' && state.videos.length) {
           selectVideo(state.videos[0].id, false);
         }
@@ -4996,7 +5174,7 @@
         }
       });
 
-      // 2. Reliable Video Upload & Edit persistence to Cloudflare D1 (captured BEFORE form reset!)
+      // 2. Reliable Video Upload & Edit persistence to Cloudflare D1
       window.addEventListener('wirdan:videoSaved', async (ev) => {
         const { isEdit, video, file } = ev.detail || {};
         if (!video) return;
@@ -5013,10 +5191,14 @@
         const payload = toVideoPayload(video);
         if (isEdit) {
           const res = await apiReq(`/api/admin/videos/${video.id}`, { method: 'PUT', body: JSON.stringify(payload) });
-          if (res && res.ok && typeof showToast === 'function') showToast('Video & URL tersimpan ke Database D1 ✓');
+          if (res.ok) {
+            if (typeof showToast === 'function') showToast('Video & URL tersimpan ke Database D1 ✓');
+          } else if (typeof showToast === 'function') {
+            showToast(`Gagal menyimpan ke D1: ${res.error}`);
+          }
         } else {
           const res = await apiReq('/api/admin/videos', { method: 'POST', body: JSON.stringify(payload) });
-          if (res && res.ok) {
+          if (res.ok) {
             if (res.id) {
               const wasLocked = adminCfg.lockedVideoIds.has(video.id);
               adminCfg.lockedVideoIds.delete(video.id);
@@ -5028,6 +5210,8 @@
             if (typeof showToast === 'function') {
               showToast(payload.uploadedUrl ? 'Video berhasil disimpan ke Database D1 ✓' : 'Data tersimpan ke D1 (isi URL YouTube/Drive/MP4 agar video dapat diputar)');
             }
+          } else if (typeof showToast === 'function') {
+            showToast(`Gagal menyimpan video ke D1: ${res.error}`);
           }
         }
       });
@@ -5036,13 +5220,20 @@
         const id = ev?.detail?.id;
         if (!id) return;
         const res = await apiReq(`/api/admin/videos/${id}`, { method: 'DELETE' });
-        if (res && res.ok && typeof showToast === 'function') showToast('Video dihapus permanen dari Database D1 ✓');
+        if (res.ok) {
+          if (typeof showToast === 'function') showToast('Video dihapus permanen dari Database D1 ✓');
+        } else if (typeof showToast === 'function') {
+          showToast(`Gagal menghapus video di D1: ${res.error}`);
+        }
       });
 
       window.addEventListener('wirdan:videoUpdated', async (ev) => {
         const v = ev?.detail?.video;
         if (!v) return;
-        await apiReq(`/api/admin/videos/${v.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(v)) });
+        const res = await apiReq(`/api/admin/videos/${v.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(v)) });
+        if (!res.ok && typeof showToast === 'function') {
+          showToast(`Gagal memperbarui video di D1: ${res.error}`);
+        }
       });
 
       // 3. Quiz Save & Delete persistence to D1
@@ -5054,7 +5245,8 @@
             const vid = state.videos.find((v) => v.id === vidId);
             if (!vid) return;
             const res = await apiReq(`/api/admin/videos/${vid.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(vid)) });
-            if (res && res.ok && typeof showToast === 'function') showToast('Soal tersimpan ke Database D1 ✓');
+            if (res.ok && typeof showToast === 'function') showToast('Soal tersimpan ke Database D1 ✓');
+            else if (!res.ok && typeof showToast === 'function') showToast(`Gagal menyimpan soal ke D1: ${res.error}`);
           }, 100);
         });
       }
@@ -5066,12 +5258,13 @@
           setTimeout(async () => {
             const vid = state.videos.find((v) => v.id === vidId);
             if (!vid) return;
-            await apiReq(`/api/admin/videos/${vid.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(vid)) });
+            const res = await apiReq(`/api/admin/videos/${vid.id}`, { method: 'PUT', body: JSON.stringify(toVideoPayload(vid)) });
+            if (!res.ok && typeof showToast === 'function') showToast(`Gagal menghapus soal di D1: ${res.error}`);
           }, 100);
         });
       }
 
-      // 4. Sync Admin Config, Registration, Quiz Attempts, Comments & Payment Orders to D1
+      // 4. Sync Admin Config, Registration, Quiz Attempts, Comments (Create/Reply/Delete) & Payment Orders (Create/Approve) to D1
       if (typeof saveAdminCfg === 'function') {
         const origSaveAdmin = saveAdminCfg;
         window.saveAdminCfg = function () {
@@ -5088,6 +5281,8 @@
                 menuVisibility: adminCfg.menuVisibility,
                 cardVisibility: adminCfg.cardVisibility
               })
+            }).then((res) => {
+              if (!res.ok && typeof showToast === 'function') showToast(`Gagal menyimpan pengaturan ke D1: ${res.error}`);
             });
           }
         };
@@ -5095,10 +5290,17 @@
 
       const idForm = document.getElementById('userIdentityForm');
       if (idForm) {
-        idForm.addEventListener('submit', () => {
+        idForm.addEventListener('submit', async () => {
           const name = document.getElementById('identNameInput')?.value?.trim();
           const email = document.getElementById('identEmailInput')?.value?.trim();
-          if (name && email) apiReq('/api/users/register', { method: 'POST', body: JSON.stringify({ name, email }) });
+          if (!name || !email) return;
+          const res = await apiReq('/api/users/register', { method: 'POST', body: JSON.stringify({ name, email }) });
+          if (res.ok && res.user && typeof res.user.isPaid === 'boolean' && typeof adminCfg !== 'undefined') {
+            adminCfg.userFullUnlocked = res.user.isPaid;
+            if (typeof applyAdminVisibility === 'function') applyAdminVisibility();
+            if (typeof syncUserIdentityUI === 'function') syncUserIdentityUI();
+            if (typeof renderDashboard === 'function') renderDashboard();
+          }
         });
       }
 
@@ -5114,32 +5316,83 @@
                 email: wirdanDb.currentUser.email,
                 videoId: vid.id,
                 subTopic: vid.subTopic,
-                isCorrect,
-                isPaid: !!(adminCfg.userFullUnlocked || adminCfg.isAdmin)
+                isCorrect
               })
+            }).then((res) => {
+              if (res.ok && Array.isArray(res.rankings)) {
+                wirdanDb.rankings = res.rankings;
+                if (typeof renderVideoPaidRanking === 'function') renderVideoPaidRanking();
+              }
             });
           }
         };
       }
 
-      const cmtForm = document.getElementById('videoCommentForm');
-      if (cmtForm) {
-        cmtForm.addEventListener('submit', () => {
-          setTimeout(() => {
-            if (typeof wirdanDb !== 'undefined' && wirdanDb.comments.length) {
-              apiReq('/api/comments', { method: 'POST', body: JSON.stringify(wirdanDb.comments[0]) });
-            }
-          }, 80);
+      window.addEventListener('wirdan:commentCreated', async (ev) => {
+        const comment = ev?.detail?.comment;
+        if (!comment) return;
+        const res = await apiReq('/api/comments', {
+          method: 'POST',
+          body: JSON.stringify({
+            videoId: comment.videoId,
+            name: comment.name,
+            email: comment.email,
+            role: comment.role,
+            text: comment.text
+          })
         });
-      }
+        if (res.ok) {
+          if (res.id) comment.id = Number(res.id);
+          if (res.role) comment.role = res.role;
+          saveWirdanDb();
+          if (typeof renderVideoComments === 'function') renderVideoComments(comment.videoId);
+          if (typeof showToast === 'function') showToast('Komentar tersimpan ke Database D1 ✓');
+        } else if (typeof showToast === 'function') {
+          showToast(`Gagal menyimpan komentar ke D1: ${res.error}`);
+        }
+      });
+
+      window.addEventListener('wirdan:commentReplied', async (ev) => {
+        const { videoId, parentId, reply } = ev?.detail || {};
+        if (!videoId || !parentId || !reply) return;
+        const res = await apiReq('/api/comments', {
+          method: 'POST',
+          body: JSON.stringify({
+            videoId,
+            name: reply.author || 'Admin WirdanPlay',
+            email: 'admin@wirdanplay.id',
+            role: 'admin_reply',
+            text: `[[REPLY:${parentId}]]${reply.text}`
+          })
+        });
+        if (res.ok) {
+          if (res.id) reply.id = Number(res.id);
+          saveWirdanDb();
+          if (typeof renderVideoComments === 'function') renderVideoComments(videoId);
+          if (typeof showToast === 'function') showToast('Balasan Admin tersimpan ke Database D1 ✓');
+        } else if (typeof showToast === 'function') {
+          showToast(`Gagal menyimpan balasan Admin ke D1: ${res.error}`);
+        }
+      });
+
+      window.addEventListener('wirdan:commentDeleted', async (ev) => {
+        const id = ev?.detail?.id;
+        if (!id) return;
+        const res = await apiReq(`/api/comments/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          if (typeof showToast === 'function') showToast('Komentar dihapus permanen dari Database D1 ✓');
+        } else if (typeof showToast === 'function') {
+          showToast(`Gagal menghapus komentar di D1: ${res.error}`);
+        }
+      });
 
       const payForm = document.getElementById('paywallConfirmForm');
       if (payForm) {
         payForm.addEventListener('submit', () => {
-          setTimeout(() => {
+          setTimeout(async () => {
             if (typeof adminCfg !== 'undefined' && adminCfg.orders.length) {
               const ord = adminCfg.orders[0];
-              apiReq('/api/orders', {
+              const res = await apiReq('/api/orders', {
                 method: 'POST',
                 body: JSON.stringify({
                   name: ord.name,
@@ -5148,10 +5401,29 @@
                   ref: ord.ref
                 })
               });
+              if (res.ok && res.id) {
+                ord.id = Number(res.id);
+                ord.email = (typeof wirdanDb !== 'undefined' && wirdanDb.currentUser?.email) || '';
+              } else if (!res.ok && typeof showToast === 'function') {
+                showToast(`Gagal mengirim konfirmasi ke D1: ${res.error}`);
+              }
             }
           }, 80);
         });
       }
+
+      window.addEventListener('wirdan:orderApproved', async (ev) => {
+        const ord = ev?.detail?.order;
+        if (!ord || !ord.id) return;
+        const res = await apiReq(`/api/admin/orders/${ord.id}/approve`, { method: 'POST' });
+        if (res.ok) {
+          ord.status = 'Disetujui (Full Aktif)';
+          if (typeof renderAdminPanel === 'function') renderAdminPanel();
+          if (typeof showToast === 'function') showToast(`Pembayaran ${ord.name} disetujui di Database D1 ✓`);
+        } else if (typeof showToast === 'function') {
+          showToast(`Gagal menyetujui pembayaran di D1: ${res.error}`);
+        }
+      });
     })();
   </script>
 </body>
